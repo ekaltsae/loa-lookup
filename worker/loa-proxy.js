@@ -1,0 +1,260 @@
+// LOA lookup 중계 서버 (Cloudflare Worker)
+// - 로스트아크 API 키는 코드에 넣지 않고, Worker 설정의 비밀값 LOA_KEY에 저장합니다.
+// - https://ekaltsae.github.io 에서 온 요청만 받습니다.
+// - 바로가기 6명과, 그 6명의 원정대(같은 계정) 캐릭터만 조회할 수 있습니다.
+// - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
+//   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
+
+const API = 'https://developer-lostark.game.onstove.com';
+const SITE = 'https://ekaltsae.github.io';
+const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤'];
+const MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/qwen/qwen3.8-27b'];
+const AI_PER_DAY = 40;        // 접속 주소(IP)당 하루 이미지 분석 횟수
+const MAX_IMAGES = 4;         // 한 번에 올릴 수 있는 이미지 수
+const MAX_IMAGE_CHARS = 3_000_000; // data URL 길이 제한(약 2.2MB)
+const MAX_RECORDS = 60;       // 캐릭터당 보관 기록 수
+
+const cors = {
+  'Access-Control-Allow-Origin': SITE,
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'accept, content-type',
+  'Vary': 'Origin'
+};
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
+  status,
+  headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }
+});
+
+// 같은 요청을 잠깐 기억해 두어 로스트아크 API 호출 수를 줄입니다.
+const mem = new Map();
+// 붙여넣을 때 앞뒤 공백·줄바꿈·다른 글자가 섞여도 키 부분(xxx.yyy.zzz)만 골라 씁니다.
+const keyOf = env => {
+  const m = String(env.LOA_KEY || '').match(/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);
+  return m ? m[0] : '';
+};
+async function cached(u, env, ttlSec) {
+  const hit = mem.get(u);
+  if (hit && Date.now() - hit.t < ttlSec * 1000) return hit;
+  const r = await fetch(u, {
+    headers: { accept: 'application/json', authorization: 'bearer ' + keyOf(env) }
+  });
+  const v = { t: Date.now(), status: r.status, body: await r.text() };
+  if (r.ok) {
+    mem.set(u, v);
+    if (mem.size > 300) mem.delete(mem.keys().next().value);
+  }
+  return v;
+}
+
+async function allowed(name, env) {
+  if (CREW.includes(name)) return true;
+  for (const c of CREW) {
+    const v = await cached(`${API}/characters/${encodeURIComponent(c)}/siblings`, env, 3600);
+    if (v.status !== 200) continue;
+    let list = null;
+    try { list = JSON.parse(v.body); } catch (e) {}
+    if (Array.isArray(list) && list.some(x => x && x.CharacterName === name)) return true;
+  }
+  return false;
+}
+
+// ===== 전투분석기 =====
+const PROMPT = `이 이미지는 게임 로스트아크의 '전투 분석기' 화면 캡처입니다. 화면 여러 개가 세로로 이어 붙어 있을 수 있으니 보이는 화면을 모두 읽으세요.
+화면 종류: '종합'(맨 위 큰 칸 4개와 '추가 정보' 목록), '공격'(공격 정보: 스킬별 피해 표), '지원'(지원 정보: 스킬별 조력 피해 표), '타임라인'(그래프).
+숫자는 계산하거나 단위를 바꾸지 말고 화면에 보이는 글자 그대로 문자열로 옮기세요. 예: "7,246.19억", "467.82만", "2.25조", "2,257,587,687,670", "94.49%", "05 : 51".
+아래 JSON 하나로만 답하세요. 설명 문장이나 코드 블록 표시는 쓰지 마세요.
+{
+  "page": "종합" 또는 "공격" 또는 "지원" 또는 "타임라인" (위쪽 탭 중 밝게 선택된 것),
+  "content": "왼쪽 위 콘텐츠·보스 이름 그대로 (예: 죽음의 계율자, 벨가르딘 [나이트메어] 1관문)",
+  "recorded_at": "오른쪽 위 기록 정보 날짜·시간 그대로 (예: 2026.12.30 21:04:30)",
+  "duration": "'전투 시간' 글자 그대로 (예: 05 : 51). 안 보이면 빈 문자열",
+  "role": "support" (맨 위 첫 칸 이름이 '조력 피해량'이면) 또는 "dealer",
+  "total_damage": "맨 위 첫 칸 아래쪽 작은 숫자 그대로 (예: 2,257,587,687,670)",
+  "dps": "'초당 피해량' 또는 '초당 조력 피해량' 값 그대로 (예: 64.31억)",
+  "metrics": [ {"label": "항목 이름 그대로", "value": "값 그대로"} ],
+  "skills": [ {"name": "표의 스킬 이름", "damage": "피해량 칸 그대로", "share": "피해량 지분 칸 그대로", "casts": "사용 횟수 칸 그대로", "cooldown_ratio": "쿨타임 비율 칸 그대로", "crit": "치명타 적중률 칸 그대로"} ],
+  "assists": [ {"name": "표의 스킬 이름", "assist_damage": "조력 피해량 칸 그대로", "assist_share": "조력 피해량 지분 칸 그대로", "heal_share": "파티 회복 지분 칸 그대로", "shield_share": "피해 감소 지분 칸 그대로"} ]
+}
+규칙: metrics에는 '종합' 화면의 맨 위 큰 칸(첫 칸 제외)과 '추가 정보' 목록만 넣으세요. '공격'·'지원' 표의 칸 값은 metrics에 넣지 마세요.
+skills에는 '공격' 표의 줄을, 그리고 '지원' 표에 '사용 횟수' 칸이 있으면 그 줄의 이름과 casts만 넣으세요. assists에는 '지원' 표의 줄을 넣으세요.
+화면에 없는 값은 null 또는 빈 배열로 두고 지어내지 마세요. '-'는 null입니다. 표의 줄은 위에서부터 보이는 순서대로 전부 읽으세요.`;
+
+const num = v => {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v).replace(/,/g, '').trim();
+  let mul = 1;
+  if (/조/.test(s)) { mul = 1e12; s = s.replace(/조.*/, ''); }
+  else if (/억/.test(s)) { mul = 1e8; s = s.replace(/억.*/, ''); }
+  else if (/만/.test(s)) { mul = 1e4; s = s.replace(/만.*/, ''); }
+  const n = parseFloat(s.replace(/[^\d.-]/g, ''));
+  return isFinite(n) ? Math.round(n * mul * 100) / 100 : null;
+};
+// '05 : 51' → 351초
+const dur = v => { const m = String(v ?? '').match(/(\d+)\s*[:분]\s*(\d+)/); return m ? +m[1] * 60 + +m[2] : null; };
+function firstJson(text) {
+  const s = String(text || '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+function clean(o) {
+  if (!o || typeof o !== 'object') return null;
+  const out = {
+    page: ['종합', '공격', '지원', '타임라인'].includes(o.page) ? o.page : '',
+    content: String(o.content || '').slice(0, 60),
+    recorded_at: String(o.recorded_at || '').slice(0, 30),
+    role: o.role === 'support' ? 'support' : 'dealer',
+    duration_s: dur(o.duration) ?? num(o.duration_s), total_damage: num(o.total_damage), dps: num(o.dps),
+    metrics: (Array.isArray(o.metrics) ? o.metrics : []).slice(0, 40).map(m => ({ label: String(m && m.label || '').slice(0, 40), value: num(m && m.value) })).filter(m => m.label && m.value != null),
+    skills: (Array.isArray(o.skills) ? o.skills : []).slice(0, 40).map(k => ({
+      name: String(k && k.name || '').slice(0, 40), damage: num(k && k.damage), share: num(k && k.share), casts: num(k && k.casts),
+      cooldown_ratio: num(k && k.cooldown_ratio), crit: num(k && k.crit), head: num(k && k.head), back: num(k && k.back)
+    })).filter(k => k.name),
+    assists: (Array.isArray(o.assists) ? o.assists : []).slice(0, 30).map(k => ({
+      name: String(k && k.name || '').slice(0, 40), assist_damage: num(k && k.assist_damage), assist_share: num(k && k.assist_share),
+      heal_share: num(k && k.heal_share), shield_share: num(k && k.shield_share)
+    })).filter(k => k.name)
+  };
+  return out;
+}
+async function readImage(env, dataUrl) {
+  let lastErr = '';
+  for (const model of MODELS) {
+    try {
+      const r = await env.AI.run(model, {
+        messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] }],
+        max_tokens: 2500, temperature: 0
+      });
+      const text = typeof r === 'string' ? r : (r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content)));
+      const parsed = clean(typeof text === 'object' ? text : firstJson(text));
+      if (parsed) return { model, data: parsed };
+      lastErr = 'parse';
+    } catch (e) { lastErr = String(e && e.message || e).slice(0, 200); }
+  }
+  return { error: lastErr || 'ai' };
+}
+
+// 비밀번호: 캐릭터마다 무작위 소금값을 붙여 SHA-256으로 저장. 1시간에 8번 틀리면 잠금
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+async function hashPin(name, pin, salt) {
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${name}:${pin}`)));
+}
+async function checkPin(env, name, pin) {
+  if (!/^\d{4}$/.test(String(pin || ''))) return { ok: false, error: 'pin_format' };
+  const failKey = `fail:${name}`;
+  const fails = parseInt(await env.REC.get(failKey) || '0', 10);
+  if (fails >= 8) return { ok: false, error: 'pin_locked' };
+  const saved = await env.REC.get(`pin:${name}`, 'json');
+  if (!saved) {
+    const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+    await env.REC.put(`pin:${name}`, JSON.stringify({ salt, hash: await hashPin(name, pin, salt) }));
+    return { ok: true, created: true };
+  }
+  if (await hashPin(name, pin, saved.salt) === saved.hash) return { ok: true };
+  await env.REC.put(failKey, String(fails + 1), { expirationTtl: 3600 });
+  return { ok: false, error: 'pin_wrong', left: Math.max(0, 7 - fails) };
+}
+const readRecords = async (env, name) => (await env.REC.get(`rec:${name}`, 'json')) || [];
+
+async function fight(req, env, url) {
+  if (!env.REC || !env.AI) return json({ error: 'not_ready' }, 500);
+  const parts = url.pathname.split('/').filter(Boolean).map(p => { try { return decodeURIComponent(p).normalize('NFC'); } catch (e) { return ''; } });
+  const [, action, name, id] = parts; // fight / analyze|records / name / id
+  if (!CREW.includes(name)) return json({ error: 'not_allowed' }, 403);
+
+  if (action === 'analyze' && req.method === 'POST' && !id) {
+    const ip = req.headers.get('CF-Connecting-IP') || 'x';
+    const dayKey = `ai:${ip}:${new Date().toISOString().slice(0, 10)}`;
+    const used = parseInt(await env.REC.get(dayKey) || '0', 10);
+    let body; try { body = await req.json(); } catch (e) { return json({ error: 'body' }, 400); }
+    const images = (Array.isArray(body && body.images) ? body.images : []).filter(x => typeof x === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(x));
+    if (!images.length) return json({ error: 'no_image' }, 400);
+    if (images.length > MAX_IMAGES) return json({ error: 'too_many' }, 400);
+    if (images.some(x => x.length > MAX_IMAGE_CHARS)) return json({ error: 'too_big' }, 413);
+    if (used + images.length > AI_PER_DAY) return json({ error: 'daily_limit' }, 429);
+    await env.REC.put(dayKey, String(used + images.length), { expirationTtl: 172800 });
+    const results = await Promise.all(images.map(img => readImage(env, img)));
+    return json({ results });
+  }
+
+  if (action === 'records' && !id && req.method === 'GET') return json({ records: await readRecords(env, name), hasPin: !!(await env.REC.get(`pin:${name}`)) });
+
+  if (action === 'records' && !id && req.method === 'POST') {
+    let body; try { body = await req.json(); } catch (e) { return json({ error: 'body' }, 400); }
+    const p = await checkPin(env, name, body && body.pin);
+    if (!p.ok) return json(p, 403);
+    const rec = body && body.record;
+    if (!rec || typeof rec !== 'object') return json({ error: 'record' }, 400);
+    const text = JSON.stringify(rec);
+    if (text.length > 60000) return json({ error: 'too_big' }, 413);
+    const list = await readRecords(env, name);
+    const item = { ...rec, id: crypto.randomUUID(), savedAt: new Date().toISOString() };
+    list.push(item);
+    while (list.length > MAX_RECORDS) list.shift();
+    await env.REC.put(`rec:${name}`, JSON.stringify(list));
+    return json({ ok: true, id: item.id, created: !!p.created });
+  }
+
+  if (action === 'records' && id && req.method === 'DELETE') {
+    let body; try { body = await req.json(); } catch (e) { body = {}; }
+    const p = await checkPin(env, name, body && body.pin);
+    if (!p.ok) return json(p, 403);
+    const list = await readRecords(env, name);
+    const next = list.filter(r => r.id !== id);
+    if (next.length === list.length) return json({ error: 'not_found' }, 404);
+    await env.REC.put(`rec:${name}`, JSON.stringify(next));
+    return json({ ok: true });
+  }
+  return json({ error: 'path' }, 404);
+}
+
+// ===== 숙제: 6명 본캐별로 원정대 숙제 설정·체크를 저장 (읽기는 모두, 쓰기는 본캐 비밀번호) =====
+async function homework(req, env, url) {
+  if (!env.REC) return json({ error: 'not_ready' }, 500);
+  if (url.pathname === '/hw' && req.method === 'GET') {
+    const owners = {}, pins = {};
+    await Promise.all(CREW.map(async n => { owners[n] = await env.REC.get(`hw:${n}`, 'json'); pins[n] = !!(await env.REC.get(`pin:${n}`)); }));
+    return json({ owners, pins });
+  }
+  let name = '';
+  try { name = decodeURIComponent(url.pathname.slice(4)).normalize('NFC'); } catch (e) {}
+  if (!CREW.includes(name)) return json({ error: 'not_allowed' }, 403);
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  let body; try { body = await req.json(); } catch (e) { return json({ error: 'body' }, 400); }
+  const p = await checkPin(env, name, body && body.pin);
+  if (!p.ok) return json(p, 403);
+  const data = body && body.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: 'record' }, 400);
+  const text = JSON.stringify(data);
+  if (text.length > 40000) return json({ error: 'too_big' }, 413);
+  await env.REC.put(`hw:${name}`, text);
+  return json({ ok: true, created: !!p.created });
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (req.headers.get('Origin') !== SITE) return json({ error: 'origin' }, 403);
+    const url = new URL(req.url);
+    if (url.pathname.startsWith('/fight/')) return fight(req, env, url);
+    if (url.pathname === '/hw' || url.pathname.startsWith('/hw/')) return homework(req, env, url);
+
+    if (req.method !== 'GET') return json({ error: 'method' }, 405);
+    if (!keyOf(env)) return json({ error: 'no_key' }, 500);
+    const m = url.pathname.match(/^\/(armories\/characters|characters)\/([^/]+)(\/siblings|\/profiles)?$/);
+    const ok = m && ((m[1] === 'armories/characters' && (!m[3] || m[3] === '/profiles')) || (m[1] === 'characters' && m[3] === '/siblings'));
+    if (!ok) return json({ error: 'path' }, 404);
+
+    let name;
+    try { name = decodeURIComponent(m[2]).normalize('NFC'); } catch (e) { return json({ error: 'path' }, 404); }
+    if (!(await allowed(name, env))) return json({ error: 'not_allowed' }, 403);
+
+    const v = await cached(API + url.pathname, env, m[3] === '/profiles' ? 600 : 180);
+    return new Response(v.body, {
+      status: v.status,
+      headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }
+    });
+  }
+};

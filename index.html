@@ -760,8 +760,8 @@ const NOISE = /거래|내구도|분해|귀속|판매|수리|품질 업그레이�
 const SKIP = new Set(['NameTagBox', 'ItemTitle', 'Progress', 'ShowMeTheMoney']);
 function tipLines(raw) {
   return String(raw ?? '').split(/<br\s*\/?>|\n/i).map(seg => {
-    const m = seg.match(/COLOR=['"]?(#[0-9a-f]{6})/i);
-    return { c: m ? m[1] : null, t: strip(seg).replace(/\d{5,}/g, n => Number(n).toLocaleString('ko-KR')) };
+    const m = seg.match(/COLOR=['"]?#?([0-9a-f]{6})/i);
+    return { c: m ? '#'+m[1] : null, t: strip(seg).replace(/\d{5,}/g, n => Number(n).toLocaleString('ko-KR')) };
   }).filter(l => l.t && !/^[\w\/.:-]+$/.test(l.t));
 }
 function tipSections(e) {
@@ -1489,17 +1489,243 @@ function getLab(reset=false){
   if(reset||labStates.get(current)?.arm!==a||!labStates.has(current))labStates.set(current,makeLab(b,a));
   return labStates.get(current);
 }
+// 로스트빌드 공개 캐릭터 화면에서 확인한 표시값. 구간은 화면상 평균 대비 양 끝의 근삿값(%).
+const BuildPanel=(()=>{
+const date='2026. 12. 31.';
+function dealer(build,cp,n,rank,code,raw){
+ const skills=raw.trim().split('\n').map((s,id)=>{
+  const [name,icon,hit,dps,low,high]=s.split('|');
+  const path=icon==='passive'?'ark_passive_ifm/ark_passive_ifm_8':code+'_skill/'+code+'_skill_01_'+icon;
+  return {name,hit,dps,low:+low,high:+high,id,path};
+ });
+ return {build,cp,n,rank,skills};
+}
+const profiles={
+'왈왈':dealer('권왕파천무',18045.08,16774,1,'ifm',`
+성운멸쇄권|30|115억|1.87억|39|104
+권왕십이식 : 낙화|26|86.5억|—|67|108
+파천섬광|21|82.7억|2.83억|40|108
+권왕십이식 : 풍랑|passive|36.6억|—|57|108
+천기심권|20|33.2억|1.89억|74|108
+천왕지무|29|26.9억|4897만|71|120
+연의붕권|19|3.13억|1829만|75|108
+대지파쇄권|16|2.79억|1909만|44|119
+백렬권|10|1.38억|1184만|64|118
+금강난격|11|1.05억|902만|70|117
+권왕의 진격|4|4911만|840만|54|118
+비뢰격|6|3144만|408만|69|131
+천문격파|22|57.6억|1996만|45|120
+환무월명권|23|32.2억|1115만|59|120`),
+'현범':dealer('피스메이커',15919.23,8142,2,'dh',`
+세븐 샷건|56|203억|3.91억|88|123
+마탄의 사수|40|104억|4.76억|86|127
+절멸의 탄환|39|103억|4.68억|80|139
+불스 아이|57|67.3억|1.11억|75|150
+샷건 연사|41|66.7억|3.28억|86|126
+프리즌 불릿|55|44.3억|1.02억|83|133
+포커스 샷|43|41.1억|2.08억|77|146
+타겟 다운|42|37.6억|1.43억|88|126
+레인 오브 불릿|33|23.4억|1.10억|89|117
+대재앙|12|3.42억|1483만|74|148
+데스파이어|37|2.33억|1011만|88|119
+최후의 만찬|21|1.28억|369만|83|117
+피스키퍼|34|1.09억|948만|87|120
+민첩한 사격|36|5625만|974만|87|120
+퀵 스텝|32|5455만|709만|73|145
+AT02 유탄|8|5387만|933만|79|157
+황혼의 눈|44|59.1억|2047만|75|150
+대구경 폭발 탄환|45|49.3억|1708만|75|151`),
+'위잉철컥끼얏호우':dealer('포격 강화',20909.84,5992,1,'bs',`
+포격 : 스틸 레인|29|252억|4.07억|95|107
+포격 : 집중포화|18|131억|—|93|113
+포격 : 에너지 포|8|52.1억|—|94|111
+미사일 런처|30|39.4억|6360만|64|134
+포격 : 곡사포|15|27.6억|—|80|101
+중력 폭발|20|19.9억|1.03억|81|149
+미사일 폭격|22|19.3억|1.34억|81|101
+공중 폭격|6|17.6억|1.22억|52|134
+포탑 소환|5|10.1억|7917만|84|115
+화염방사기|7|7.19억|3712만|71|124
+네이팜탄|13|3.58억|2774만|73|130
+전방 포격|19|1.28억|2603만|50|133
+에너지 필드|11|0|0|0|0
+미사일 포화|23|73.4억|2488만|82|117
+헤비 터렛|26|28.3억|960만|69|128`),
+'1격은워로드님':dealer('전투 태세',11384.41,13335,8,'gl',`
+가디언의 낙뢰|16|62.1억|4.44억|43|114
+실드 대시|36|54.5억|1.48억|60|114
+풀배럴 캐넌|41|22.6억|3663만|47|120
+리프 어택|5|17.3억|2.47억|61|114
+방패 돌진|3|15.8억|1.41억|79|114
+전장의 방패|33|11.3억|—|44|113
+방패 밀치기|22|9.18억|1.64억|44|114
+방패 격동|18|6.10억|1.12억|44|114
+증오의 함성|14|1.49억|673만|48|119
+대쉬 어퍼 파이어|8|6545만|685만|43|114
+넬라시아의 기운|15|0|0|0|0
+심판의 창|34|37.0억|1342만|47|120
+가디언의 수호|28|24.1억|874만|47|121`),
+'쿄뵤':dealer('죽음의 습격',12431.61,5605,4,'he',`
+스파이럴 애로우|26|94.9억|1.76억|85|109
+스나이프|18|88.4억|4.80억|25|112
+데들리 애로우|32|82.9억|—|0|0
+락온|27|43.3억|2.41억|65|110
+가이던스 애로우|30|24.8억|1.45억|22|113
+차징 샷|8|22.2억|1.03억|29|112
+호크 샷|25|22.1억|1.35억|20|113
+샤프 슈터|10|4.02억|2947만|44|109
+그림자 화살|16|1.07억|3151만|43|110
+래피드 샷|1|1.06억|2366만|57|109
+이동 베기|13|4546만|844만|50|106
+펜리르의 전령|22|61.0억|2264만|85|109
+골든 아이|24|38.9억|1443만|85|108`),
+'초구':{build:'해방자',cp:14381.85,n:17876,rank:1,buffs:[
+ ['상시 버프력','+108만'],['공격력 버프','+51.9만'],['낙인','15.29%'],['빛의 지원','15.19%'],['기본 효과','8.00%'],['스킬 피해 지원','2.36%'],['스킬 위력 지원','4.29%'],['가호','0.90%'],['순간 버프력','+183만'],['아이덴티티','14.79%'],['초각성','18.93%']]},
+'밍삐':{build:'만개',cp:11831.41,n:35798,rank:3,buffs:[
+ ['상시 버프력','+96.4만'],['공격력 버프','+47.7만'],['낙인','15.44%'],['먹물 지원','13.50%'],['기본 효과','8.00%'],['스킬 피해 지원','1.15%'],['스킬 위력 지원','3.94%'],['가호','0.36%'],['성흔','0.07%'],['순간 버프력','+164만'],['아이덴티티','14.44%'],['초각성','18.88%']]}
+};
+
+const view=new Map();
+const amount=x=>num(x)*(x.endsWith('억')?1e8:x.endsWith('만')?1e4:1);
+const icon=s=>`<img loading="lazy" alt="" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${s.path}.png">`;
+function chart(p,mode,selected){
+ const value=s=>amount(s[mode]);
+ const scale=Math.max(1,...p.skills.map(s=>value(s)*Math.max(1,s.high/100)));
+ const group=s=>s[mode]==='—'?2:s.id>=p.skills.length-2?1:0;
+ const list=p.skills.slice().sort((a,b)=>group(a)-group(b)||value(b)-value(a));
+ const who=p.skills[selected]||list[0];
+ const bar=list.map((s,k)=>{
+  const width=100*value(s)/scale;
+  const interval=s.high&&width?`<i style="left:${width*s.low/100}%;width:${width*(s.high-s.low)/100}%"></i>`:'';
+  return `<button type="button" data-lbskill="${s.id}" class="lb-line ${k&&group(list[k-1])!==group(s)?'lb-split':''}" aria-pressed="${s===who}">
+   <span>${icon(s)}${s.name}</span><span class="lb-track"><b style="width:${width}%"></b>${interval}</span><strong>${s[mode]}</strong></button>`;
+ }).join('');
+ return {bar,who};
+}
+function render(){
+ const p=profiles[current];if(!p)return '';
+ const {mode='hit',selected=0}=view.get(current)||{};
+ const {bar,who}=p.skills?chart(p,mode,selected):{};
+ const cp=num(D.armory?.ArmoryProfile?.CombatPower);
+ const diff=!D.example&&cp&&Math.abs(cp-p.cp)>.01;
+ const buff=p.buffs?.map(([k,v])=>`<div class="lb-buff ${k.endsWith('버프력')?'key':''}"><span>${k}</span><b>${v}</b></div>`).join('');
+ const switcher=['hit','dps'].map(m=>`<button type="button" data-lbmode="${m}" aria-pressed="${m===mode}">${m==='hit'?'기대 피해':'DPS'}</button>`).join('');
+ return `<div class="lb-top"><h2>${who?'스킬별 기대 피해':'버프력'}</h2><a href="https://lostbuilds.com/#character=${encodeURIComponent(current)}" target="_blank" rel="noopener noreferrer">로스트빌드에서 최신 수치 보기 ↗</a></div>
+ <div class="lb-card">
+  <div class="lb-overview">
+   <div class="lb-note">${who?(who.id?'선택 스킬':'대표 스킬'):'상시 버프력'}</div>
+   ${who?`<div class="lb-title">${icon(who)}${who.name}</div>`:''}
+   <div class="lb-value">${who?who.hit:p.buffs[0][1]} <small>${who?'기대 피해':'공격력 환산'}</small></div>
+   ${who?`<div class="lb-pair"><span>스킬 DPS</span><b>${who.dps}</b></div>`:`<div class="lb-pair"><span>순간 버프력</span><b>${p.buffs.find(x=>x[0]==='순간 버프력')[1]}</b></div>`}
+   <div class="lb-rank">${p.build} ${fixed(p.n,0)}명 중 <strong>상위 ${p.rank}%</strong><div><i style="width:${100-p.rank}%"></i></div></div>
+   <div class="lb-note">로스트빌드 · ${date} 조회 기준</div>
+   ${diff?`<div class="lb-diff">현재 전투력 ${fixed(cp)} · 조회 당시와 달라요.</div>`:''}
+   <button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>
+  </div>
+  <div class="lb-chart">
+   ${who?`<div class="lb-tools"><div class="lb-mode">${switcher}</div><span><i></i> 평균　<b></b> 95% 예측구간</span></div>`:''}
+   <div class="lb-cp"><span>조회 당시 전투력</span><strong>${fixed(p.cp)}</strong></div>
+   ${who?bar:buff}
+   ${who?`<p class="lb-note">스킬을 선택하면 상세 수치가 표시돼요. 구간은 원본 그래프를 바탕으로 한 근삿값이며, —는 수치 미제공입니다.</p>`:''}
+  </div>
+ </div>`;
+}
+function action(el){
+ const t=el.closest('[data-lbmode],[data-lbskill]');if(!t)return false;
+ const v=view.get(current)||{};
+ if(t.dataset.lbmode)v.mode=t.dataset.lbmode;
+ else v.selected=+t.dataset.lbskill;
+ view.set(current,v);
+ const root=$('buildPanel'),top=t.getBoundingClientRect().top;
+ root.innerHTML=render();
+ const next=root.querySelector(t.dataset.lbmode?'[data-lbmode="'+v.mode+'"]':'[data-lbskill="'+v.selected+'"]');
+ next.focus({preventScroll:true});
+ if(!t.dataset.lbmode)window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
+ return true;
+}
+return {render,action};
+})();
+
+
+// 기존 전투분석기 저장소를 그대로 읽어 캐릭터 / 레이드 / 난이도 / 관문별로 묶는다.
+function gateName(raw){
+ const s=String(raw||'').normalize('NFC').replace(/\s+/g,' ').trim();
+ if(!s)return '관문 미지정';
+ const gate=s.match(/(?:제\s*)?(\d+(?:\s*-\s*\d+)?)\s*(?:관(?:문)?|[gG](?![a-zA-Z]))/);
+ const difficulty=s.match(/나이트메어|마스터|하드|노말|헬|익스트림/)?.[0];
+ const raid=s.match(/벨가르딘|세르카|지평의 성당|카제로스|아브렐슈드|에기르|카멘|에키드나|베히모스|일리아칸|상아탑|모르둠/)?.[0];
+ const rest=s.replace(gate?.[0]||'','').replace(difficulty||'','').replace(/[[\]()·,]/g,' ').replace(/\s+/g,' ').trim();
+ return [raid||rest,difficulty?'['+difficulty+']':'',gate?gate[1].replace(/\s/g,'')+'관문':/수련장|트리시온|허수/.test(s)?'':'관문 미지정'].filter(Boolean).join(' ');
+}
+function learnedBase(b){
+ const f=b.fight;
+ if(b.support)return supFightHTML(b);
+ const steps=b.steps.map(x=>{
+   const [time,name,mode,dmg]=x.split('|');
+   return `<li><span>${esc(time)}</span><span>${esc(name)} ${esc(mode)}</span><span>${esc(dmg)}</span></li>`;
+ }).join('');
+ return fightHTML(b)+box('실전 대표 사이클 · '+esc(f.cycle),'<ol class="timeline">'+steps+'</ol>');
+}
+function learnedHTML(b){
+ const groups=new Map();
+ function add(content,item){
+  const k=gateName(content);
+  if(!groups.has(k))groups.set(k,[]);
+  groups.get(k).push(item);
+ }
+ if(b.fight){
+  const f=b.fight;
+  add(f.content,`<div class="learn-ref"><div class="learn-line"><span class="tag">학습 기준</span><span>${esc(f.date)}</span><span>${durS(f.duration)}</span><strong>${b.support?'조력 ':''}DPS ${fixed(f.dps)}억</strong></div>${learnedBase(b)}</div>`);
+ }
+ const list=FA.who===current?FA.records:null;
+ (list||[]).slice().reverse().forEach(r=>{
+  const time=r.savedAt&&Number.isFinite(Date.parse(r.savedAt))?new Date(r.savedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'}):'날짜 미확인';
+  add(r.content,`<details class="learn-item"><summary><span class="learn-line"><span class="tag">저장 기록</span><span>${esc(time)}</span><span>${durS(r.duration_s)}</span><strong>${b.support?'조력 ':''}DPS ${eokS(r.dps)}</strong></span></summary><div data-history="${esc(r.id)}"></div></details>`);
+ });
+ const note=FA.failed?'저장 기록을 불러오지 못했어요.':!list?'저장 기록을 불러오는 중…':!groups.size?'이 캐릭터로 저장한 전투가 없어요. 전투 분석에서 관문 이름을 확인하고 저장해 주세요.':'';
+ const ordered=[...groups].sort(([a],[z])=>Number(a.endsWith('미지정'))-Number(z.endsWith('미지정'))||a.localeCompare(z,'ko',{numeric:true}));
+ return `<div class="stripe"><h2>학습된 전투</h2><button type="button" class="ghost" data-learn-add>전투 분석 열기 ↗</button></div>
+ ${note?`<p class="hint">${note} ${FA.failed?'<button type="button" class="ghost" data-learn-retry>다시 불러오기</button>':''}</p>`:''}
+ ${ordered.map(([g,items])=>`<details class="learn-gate"${groups.size===1?' open':''}><summary>${esc(g)}<small>${items.length}건</small></summary>${items.join('')}</details>`).join('')}`;
+}
+function ensureRecords(name){
+ if(FA.who===name)return;
+ Object.assign(FA,{who:name,draft:null,images:[],records:localMode?[]:null,view:null,msg:'',preview:null,busy:false,job:null,hasPin:false,failed:false});
+ if(!localMode)faLoad(name);
+}
+$('panel').addEventListener('toggle',e=>{
+ if(!e.target.matches('details.learn-item[open]')||FA.who!==current)return;
+ const dest=e.target.querySelector('[data-history]'),r=FA.records?.find(x=>x.id===dest.dataset.history);
+ if(!r||dest.childElementCount)return;
+ dest.innerHTML=`<div class="learn-content">${esc(r.content||'관문 미지정')}</div>`+faResultHTML(r,FA.records);
+},true);
+$('panel').addEventListener('click',e=>{
+ if(e.target.closest('[data-learn-jump]')){
+  $('learned').focus({preventScroll:true});$('learned').scrollIntoView({block:'start'});
+ }else if(e.target.closest('[data-learn-add]')){
+  tab='fa';renderTabs();renderPanel();$('tabs').scrollIntoView({block:'start'});
+ }else if(e.target.closest('[data-learn-retry]')){
+  FA.failed=false;FA.records=null;$('learned').innerHTML=learnedHTML(DEAL.chars[current]);faLoad(current);
+ }else BuildPanel.action(e.target);
+});
+
+
 function labHTML(){
   if(!Object.hasOwn(DEAL.chars,current))return empty;
   const L=getLab(),b=L.b;
+  ensureRecords(current);
   return `<section id="calc" class="calc">
-    <div class="stripe"><div><div class="kicker">LOA LOOKUP　/　${esc(current)} · ${esc(b.build)}</div>
-    <h2>${b.support?'버프력':'스킬별 기대 피해'}</h2></div>
-    <div class="inline"><span class="tag">${L.origin} · 추정</span>${btn('reset','초기화')}</div></div>
-    ${b.support?'<div id="buffpow"></div><div id="specup"></div><div class="stripe calc-sub"><h3>조력 피해 계산</h3><small>딜러 피해를 넣으면 조력 피해를 추정해요</small></div><div id="problem" role="alert"></div><div id="results" aria-live="polite"></div>':'<div id="problem" role="alert"></div><div id="results" aria-live="polite"></div><div id="specup"></div>'}
+    <section id="buildPanel">${BuildPanel.render()}</section>
+    <div id="specup"></div>
+    <details class="lab-sim"${L.expanded?' open':''}><summary>${b.support?'조력 피해 계산기':'기존 사이클 계산기'} · ${esc(b.build)}</summary>
+    <div class="stripe"><div class="kicker">${b.fight?'학습 기준 · '+esc(b.fight.content):'저장된 사이클'} · ${L.origin} 추정</div>${btn('reset','초기화')}</div>
+    ${b.support?'<div id="buffpow"></div><div class="stripe calc-sub"><h3>조력 피해 계산</h3><small>딜러 피해를 넣으면 조력 피해를 추정해요</small></div>':''}
+    <div id="problem" role="alert"></div><div id="results" aria-live="polite"></div>
     ${b.support?assistForm(L):dealerForm(L)}
     <div class="inline actions">${btn('export','결과 CSV 저장')}${b.support?'':btn('keep','1회 피해식 저장')+'<small id="savedNote"></small>'}${btn('paste','캐릭터 원본 불러오기')}<small>기준일 ${DEAL.asOf} · 저장된 사이클과 버프값 사용</small></div>
     <section id="importForm" hidden>${brief('기존 조회 사이트에서 이 캐릭터의 원본 데이터를 복사해 붙여 넣으세요. 이 브라우저에서만 읽습니다. API 키는 입력하지 마세요.')}<textarea aria-label="캐릭터 원본 JSON" rows="4"></textarea>${btn('apply','불러오기')}<small id="jsonMsg"></small></section>
+    </details>
+    <section id="learned" tabindex="-1">${learnedHTML(b)}</section>
     </section>`;
 }
 // 아크그리드 코어: 학습 때와 달라진 코어 안내와, 계산에 넣은 코어 효과 목록
@@ -1567,9 +1793,9 @@ function gridHTML(L){
 function fightHTML(b){
   const F=b.fight, S=F.skills, tot=F.total, mm=t=>Math.floor(t/60)+':'+String(Math.round(t%60)).padStart(2,'0');
   const rows=Object.entries(S).map(([n,x])=>{
-    const dmg=b.share.map(l=>l.match(/^(.*?)(?: ×\d+)? — ([\d.,]+)억/)).find(m=>m&&m[1]===n);
-    const v=dmg?num(dmg[2]):0;
-    return '<div class="fx-row"><span>'+esc(Combat.label(n))+'</span><span>'+(x.uses==null?'—':x.uses+'회<small>분당 '+fixed(x.uses*60/F.duration,1)+'</small>')+'</span><span>'+fixed(v/tot*100,1)+'%</span><span>'+(x.crit==null?'—':fixed(x.crit,1)+'%'+(x.multi?'<small>다중 '+fixed(x.multi,1)+'%</small>':''))+'</span><span>'+(x.cd==null?'—':fixed(x.cd,1)+'%')+'</span></div>';
+    const dmg=b.share.map(l=>l.match(/^(.*?)(?: ×\d+)? — ([\d.,]+)(억|만)/)).find(m=>m&&m[1]===n);
+    const v=dmg?num(dmg[2])*(dmg[3]==='만'?.0001:1):0;
+    return '<div class="fx-row"><span>'+esc(Combat.label(n))+'</span><span>'+(x.uses==null?'—':x.uses+'회<small>분당 '+fixed(x.uses*60/F.duration,1)+'</small>')+'</span><span>'+(dmg?fixed(v/tot*100,1)+'%<small>'+damage(v*1e8)+'</small>':'—')+'</span><span>'+(x.crit==null?'—':fixed(x.crit,1)+'%'+(x.multi?'<small>다중 '+fixed(x.multi,1)+'%</small>':''))+'</span><span>'+(x.cd==null?'—':fixed(x.cd,1)+'%')+'</span></div>';
   }).join('');
   return box('실전 기록 · '+esc(F.content),
     '<div class="fx-sum">'+(F.sum||[['전투',mm(F.duration)],['총 피해',fixed(tot/1e4,2)+'조'],['DPS',fixed(F.dps,2)+'억']]).map(([k,v])=>'<span><em>'+k+'</em><b>'+v+'</b></span>').join('')+'</div>'+
@@ -1605,7 +1831,7 @@ function dealerForm(L){
       </div></details>`;
     }).join('')}</div>
     <p class="hint" style="margin-top:10px">횟수와 적중률은 합계에 반영해요. 쿨타임은 신속과 가속 보석 기준이며 초기화·트라이포드·기믹은 제외해요.</p>
-    ${b.fight?fightHTML(b):''}${box(b.fight?'실전 대표 사이클 · '+esc(b.fight.cycle):'기준 사이클 순서','<div id="timing"></div>')}
+    ${b.fight?'':box('기준 사이클 순서','<div id="timing"></div>')}
     ${box('수치 해석과 한계',brief('1회 평균은 기존 사이클의 스킬 총피해를 기준 횟수로 나눈 값입니다. 원계수와 고정값이 분리되지 않은 기술은 공격력에 비례한다고 가정합니다. 각 횟수에 따른 조건과 파티 구성은 고정합니다. 특화 효과는 확인한 툴팁에서 선형 환산하고, 스킬 위력과 피해의 중복 적용을 피합니다. 장비·각인·보석에서 읽은 지원 항목만 보정합니다. 미등록 패시브, 그리드, 변경된 트라이포드, 특수 기믹은 수동 보정 대상입니다. 툴팁은 검증용으로만 표시합니다. 반복 간격은 기존 총피해를 반복 DPS로 나눈 시간이며 변경된 횟수에 맞춰 직접 조정하세요.'))}`;
 }
 function assistForm(L){
@@ -1630,7 +1856,7 @@ function assistForm(L){
      <div class="reply" id="person${i}"></div></div>`;
   }).join('')}
   ${brief('딜러 공격력 초기값은 110만입니다. 입력하지 않은 딜러는 합계에서 제외합니다. 공격력은 '+esc(current)+' 공증 적용 전 수치를, 대상 비중은 버프 전 총피해 중 효과가 적용될 비율을 뜻합니다.')}
-  ${L.b.fight?supFightHTML(L.b):''}
+
   ${box('조력 피해 계산 방법',brief('버프 포함 피해를 입력할 때는 적용 후 피해에서 적용 후 피해 ÷ 유효 배율을 뺍니다. 적용 전 입력은 원래 피해에 배율 증가분을 곱합니다. 공증 배율은 '+esc(current)+'의 추가 공격력을 딜러의 공격력으로 나눠 구합니다. 가동률 간 독립과 균일한 딜을 가정하므로 몰아치기와 기믹이 있는 실전에서는 달라질 수 있습니다. 조력 지분은 버프 포함 딜러 총피해가 분모입니다.'))}`;
 }
 function refreshLab(){
@@ -1681,7 +1907,7 @@ function refreshLab(){
       $('skill'+i).textContent=s.group+'　·　1회 '+damage(s.single)+(s.cdNow==null?'':'　·　계산 쿨 '+fixed(s.cdNow)+'초')+(s.fitted?'　·　직접 보정':'');
       $('factors'+i).textContent='기준 1회 '+damage(s.ref/s.count)+'　'+Object.entries(s.mods).map(([k,x])=>({spec:'특화',crit:'치명',eng:'각인',condition:'조건',gem:'보석',grid:'아크그리드',other:'공통·보정'}[k]+' ×'+fixed(x,3))).join('　');
     });
-    $('timing').innerHTML=brief(b.fight?'실전 타임라인에서 가장 흔한 한 바퀴입니다. 피해는 그 전투의 1회 평균이에요.':'저장된 순서와 시각입니다. 횟수 변경은 위의 합계에만 반영하고 아래에는 기존 횟수를 유지합니다. 화상은 별도 합산합니다.')+'<ol class="timeline">'+a.rotation.map(x=>{
+    if($('timing'))$('timing').innerHTML=brief(b.fight?'실전 타임라인에서 가장 흔한 한 바퀴입니다. 피해는 그 전투의 1회 평균이에요.':'저장된 순서와 시각입니다. 횟수 변경은 위의 합계에만 반영하고 아래에는 기존 횟수를 유지합니다. 화상은 별도 합산합니다.')+'<ol class="timeline">'+a.rotation.map(x=>{
       const s=a.out.find(t=>t.name===x.name);
       return '<li><span>'+esc(x.t)+'</span><span>'+esc(x.name)+' '+esc(x.mode)+'</span><span>'+(s&&s.total?damage(s.single*s.hit/100*x.d0/(s.total/(s.seq?.length||s.count))):'—')+'</span></li>';
     }).join('')+'</ol>';
@@ -1704,6 +1930,9 @@ function fromRecord(L,r){
   for(const p of L.people){p.before=null;p.amount=null}
 }
 function labBind(){
+  $('panel').addEventListener('toggle',e=>{
+    if(e.target.isConnected&&e.target.matches('.lab-sim')&&tab==='dl'&&current)getLab().expanded=e.target.open;
+  },true);
   const root=$('panel');
   root.addEventListener('input',e=>{
     const path=e.target.dataset.path;
@@ -1761,14 +1990,14 @@ function labBind(){
         const obj=JSON.parse($('importForm').querySelector('textarea').value), arm=obj.armory||obj;
         const p=arm.ArmoryProfile;
         if(p?.CharacterName!==current||p?.CharacterClassName!==L.b.cls||!Array.isArray(arm.ArmorySkills)||!Array.isArray(p.Stats)||!p.Stats.some(s=>s.Type==='공격력'&&num(s.Value)>0))throw Error();
-        const trial=makeLab(L.b,arm);trial.importedArm=arm;trial.origin='가져온 원본';labStates.set(current,{...trial,arm:L.arm});
+        const trial=makeLab(L.b,arm);trial.importedArm=arm;trial.origin='가져온 원본';labStates.set(current,{...trial,arm:L.arm,expanded:true});
       }catch{$('jsonMsg').textContent='현재 캐릭터의 원본 JSON 형식을 확인하세요.';return}
     }
-    if(action==='reset')getLab(true);
+    if(action==='reset')getLab(true).expanded=true;
     if(action==='sample'){
       const fresh=Combat.supportSetup(L.b,L.importedArm||L.arm);Object.assign(fresh,{arm:L.arm,importedArm:L.importedArm,origin:L.origin});labStates.set(current,fresh);
       fresh.v.mode=L.v.mode;
-      fresh.example=true;
+      fresh.example=true;fresh.expanded=true;
       Object.assign(fresh.v,{낙인:95,공증:90,피증1:45,피증2:20});
       fresh.people.forEach((p,i)=>Object.assign(p,{atk:[1200000,1100000,1000000][i],amount:[5400,4500,3600][i],before:[2900,2400,1800][i]}));
     }
@@ -1778,10 +2007,12 @@ function labBind(){
       L.record='';
     }
     if(action==='record'||action==='usefight'){
-      const rec=(FA.draft&&action==='usefight'?faReadForm():FA.preview)||FA.records?.find(x=>x.id===FA.view)||FA.records?.at(-1);
-      if(rec&&current===FA.who){fromRecord(L,rec);tab='dl';renderTabs()}
+      const history=e.target.closest('[data-history]');
+      const rec=history?FA.records?.find(x=>x.id===history.dataset.history):(FA.draft&&action==='usefight'&&tab==='fa'?faReadForm():FA.preview)||FA.records?.find(x=>x.id===FA.view)||FA.records?.at(-1);
+      if(rec&&current===FA.who){fromRecord(L,rec);L.expanded=true;tab='dl';renderTabs()}
     }
     renderPanel();
+    if(action==='usefight')$('panel').querySelector('.lab-sim')?.scrollIntoView({block:'start'});
   });
 }
 
@@ -2337,7 +2568,7 @@ function faFormHTML(d) {
     <div class="fgrid">
       ${isSup(current)?'':'<label><span class="lbl">공격 불가 시간 (초) · 선택</span>'+inp('downtime',d.downtime,'기믹·연출 등, 기본 0초')+'</label>'}
       ${DEAL.chars[current].cls==='호크아이'?'<label><span class="lbl">기준 사이클 반복 간격 (초)</span>'+inp('repeat',d.repeat??getLab().v.repeat,'횟수 평가 시 필요')+'</label>':''}
-      <label><span class="lbl">콘텐츠</span>${inp('content', d.content, '예: 수련장, 벨가르딘 1관문')}</label>
+      <label><span class="lbl">레이드 · 난이도 · 관문</span>${inp('content', d.content, '예) 벨가르딘 [나이트메어] 1관문')}</label>
       <label><span class="lbl">전투 시간</span>${inp('duration', d.duration_s != null ? `${Math.floor(d.duration_s / 60)}:${String(Math.round(d.duration_s % 60)).padStart(2, '0')}` : '', '예: 8:30')}</label>
       <label><span class="lbl">${isSup(current)?'총 조력 피해':'총 피해량'}</span>${inp('total', d.total_damage != null ? (d.total_damage / 1e8).toFixed(2) + '억' : '', '예: 1306.60억')}</label>
       <label><span class="lbl">${isSup(current)?'초당 조력 피해':'초당 피해량'}</span>${inp('dps', d.dps != null ? (d.dps / 1e8).toFixed(2) + '억' : '', '예: 2.44억')}</label>
@@ -2372,7 +2603,7 @@ function fightPanel() {
   const P = D.armory.ArmoryProfile || {};
   const name = P.CharacterName;
   if (!CREW.includes(name)) return '<p class="empty">전투 분석은 바로가기 7명만 쓸 수 있어요.</p>';
-  if (FA.who !== name) { FA.who = name; FA.draft = null; FA.images = []; FA.records = null; FA.view = null; FA.msg = ''; FA.preview = null; FA.busy=false; FA.job=null; if(localMode)FA.records=[];else faLoad(name); }
+  ensureRecords(name);
   const msg = FA.msg ? `<p class="status${FA.msgErr ? ' err' : ''}">${esc(FA.msg)}</p>` : '';
   if(FA.draft)return msg+(FA.preview?'<div id="coachResult" tabindex="-1"><div class="sec">전투 평가 · 저장 전</div>'+faResultHTML(FA.preview,FA.records||[])+'<button class="ghost" type="button" id="fCorrect">입력값 확인·수정</button></div>':'')+faFormHTML(FA.draft);
   const up = localMode?'<div class="fup"><p>이 파일에서는 전투 기록을 직접 입력해 미리 볼 수 있어요. 캡처 판독과 서버 저장은 배포 후 이용하세요.</p><button type="button" id="fManual" class="primary">직접 입력</button></div>':`<div class="fup">
@@ -2389,9 +2620,18 @@ function fightPanel() {
   return msg + up + res + `<div class="sec">기록</div>` + hist;
 }
 async function faLoad(name) {
-  try { const j = await faApi('records/' + encodeURIComponent(name)); if (FA.who !== name) return; FA.records = j.records || []; FA.hasPin = j.hasPin; }
-  catch (e) { if (FA.who !== name) return; FA.records = []; FA.msg = faErr(e); FA.msgErr = true; }
-  if (tab === 'fa'&&!FA.draft&&!FA.busy) renderPanel();
+  const ticket=FA.loading=Symbol();
+  try {
+    const j=await faApi('records/'+encodeURIComponent(name));
+    if(FA.who!==name||FA.loading!==ticket)return;
+    FA.records=Array.isArray(j.records)?j.records:[];FA.hasPin=j.hasPin;FA.failed=false;
+  } catch(e) {
+    if(FA.who!==name||FA.loading!==ticket)return;
+    FA.records=[];FA.failed=true;FA.msg=faErr(e);FA.msgErr=true;
+  }
+  if(current!==name)return;
+  if(tab==='fa'&&!FA.draft&&!FA.busy)renderPanel();
+  if(tab==='dl'&&$('learned'))$('learned').innerHTML=learnedHTML(DEAL.chars[name]);
 }
 // 이미지를 너무 크지 않게 줄여서 data URL로 (글자가 뭉개지지 않게 긴 변 2400px까지)
 function faShrink(file) {
@@ -2426,11 +2666,13 @@ async function faSave() {
   const rec = { ...d, item: P.ItemAvgLevel, cp: P.CombatPower, calc: (() => { const c = faCalc(d, DEAL.chars[name]); return { perf: c.perf, match: c.match, baseDps: c.baseDps, real: c.real, ratio: c.ratio }; })() };
   try {
     const j = await faApi('records/' + encodeURIComponent(name), { method: 'POST', body: JSON.stringify({ pin, record: rec }) });
+    if (FA.who!==name)return;
     store.set('loa-pin-' + name, pin);
     FA.draft = null; FA.preview = null; FA.images = []; FA.view = j.id; FA.hasPin = true;
     FA.msg = j.created ? '저장했어요. 방금 정한 비밀번호는 이 기기에 기억해 둘게요.' : '저장했어요.'; FA.msgErr = false;
-    await faLoad(name); FA.view = j.id; renderPanel();
+    await faLoad(name); if(FA.who===name&&current===name){FA.view = j.id; renderPanel();}
   } catch (e) {
+    if(FA.who!==name)return;
     if (/pin_/.test(e.message)) store.del('loa-pin-' + name);
     FA.msg = faErr(e) + (e.data && e.data.left != null ? ` (남은 시도 ${e.data.left}번)` : ''); FA.msgErr = true; renderPanel();
   }
@@ -2507,16 +2749,69 @@ function faBind() {
 }
 
 const empty = '<p class="empty">이 캐릭터는 해당 정보가 없어요.</p>';
+
+const GearView=(()=>{
+ const gear=['무기','완갑','투구','견갑','상의','하의','장갑','허리띠'];
+ const jewelry=['성물','인장','목걸이','귀걸이','반지','팔찌'];
+ function parse(e){
+  const parts=tipSections(e), get=re=>parts.find(s=>re.test(s.title));
+  const polish=get(/연마/),infuse=get(/마력\s*주입\s*효과/),tier=get(/위상|재련/);
+  const stage=s=>Number(s?.title.match(/(\d+)\s*단계/)?.[1])||0;
+  const t=tipInfo(e);
+  return {e,type:strip(e.Type),info:t,base:get(/^기본 효과/),polish,infuse,tier,
+    level:stage(polish),rank:+e.EnchantLevel||+e.EnhanceLevel||stage(tier)||num(e.Name?.match(/^\+(\d+)/)?.[1])};
+ }
+ function options(section,key){
+  const groups=new Map();
+  for(const line of section?.lines||[]){
+   const label=line.t.replace(/힘\s*\/\s*민첩\s*\/\s*지능/g,'주스탯').trim();
+   const m=label.match(/^(.*?)\s*([+\-][\d,.]+%?)$/);
+   const name=m?m[1]:label;
+   const color=({'#ce43fc':'purple','#fe9600':'gold','#91fe02':'green','#00b5ff':'blue'})[line.c?.toLowerCase()]||'';
+   if(!groups.has(name))groups.set(name,[]);
+   if(m)groups.get(name).push(`<b class="${color}">${esc(m[2].replace(/\d{4,}/g,n=>fixed(+n,0)))}</b>`);
+  }
+  const first=['무기 공격력','기본 공격력','주스탯'];
+  const pos=x=>first.includes(x)?first.indexOf(x):10;
+  return `<div class="gear-opts opt-${key}">${[...groups].sort(([a],[b])=>pos(a)-pos(b)).map(([k,vs])=>`<div><span>${esc(k)}</span> ${vs.join(' ')}</div>`).join('')||'—'}</div>`;
+ }
+ function row(x,acc){
+  const {e,type,info,rank,level}=x;
+  const cap=rank?(acc?'위상 '+rank:'+'+rank):'';
+  return `<details class="gear-item"><summary>
+   <div class="gear-id"><span class="gear-icon">${url(e.Icon)?`<img src="${url(e.Icon)}" alt="">`:''}<span aria-label="연마 ${level}단계" class="gear-dots">${[1,2,3,4,5].map(i=>`<i class="${i<=level?'lit':''}"></i>`).join('')}</span></span>
+    <span><strong>${esc(type)} ${cap}</strong><small>${info.lv?fixed(num(info.lv),0):esc(e.Grade)}</small></span></div>
+   ${options(x.polish,'polish')}${acc?options(x.infuse,'magic'):''}
+   <div class="gear-more">${pill(e.Grade)} ${x.tier?options(x.tier,'tier'):''}${options(x.base,'base')}</div>
+  </summary><div class="gear-full"><strong>${esc(strip(e.Name))}　·　연마 ${level}단계${info.q>=0&&info.q!=null?'　·　품질 '+esc(info.q):''}</strong>${tipHTML(e)}</div></details>`;
+ }
+ function card(items,acc){
+  const order=acc?jewelry:gear;
+  const xs=items.filter(x=>order.includes(x.type)).sort((a,b)=>order.indexOf(a.type)-order.indexOf(b.type));
+  const avg=xs.length?fixed(xs.reduce((s,x)=>s+x.rank,0)/xs.length,2).replace(/\.?0+$/,''):'—';
+  return `<section class="gear-card ${acc?'acc':''}"><header><h3>${acc?'악세':'장비'}</h3><span>${acc?'위상':'재련'} 평균 ${!acc&&xs.length?'+':''}${avg}</span></header>
+   <div class="gear-controls"><label><input type="checkbox" data-gopt="base">기본 효과 · ${acc?'위상':'재련'}</label><label><input type="checkbox" data-gopt="polish" checked>연마</label>${acc?'<label><input type="checkbox" data-gopt="magic" checked>마력 주입</label>':''}</div>
+   ${xs.map(x=>row(x,acc)).join('')||'<p class="empty">장착 정보가 없어요.</p>'}
+  </section>`;
+ }
+ $('panel').addEventListener('change',e=>{
+  if(e.target.matches('[data-gopt]')){
+    const k=e.target.dataset.gopt;
+    e.target.closest('.gear-card').classList.toggle(k==='base'?'with-base':'no-'+k,k==='base'?e.target.checked:!e.target.checked);
+  }
+ });
+ return function(){
+  const items=(D.armory.ArmoryEquipment||[]).filter(Boolean).map(parse);
+  if(!items.length)return empty;
+  const other=items.filter(x=>!gear.includes(x.type)&&!jewelry.includes(x.type));
+  return `<div class="gear-layout">${card(items,false)}${card(items,true)}</div>
+   ${other.map(({e,type})=>`<details class="gear-other"><summary>${url(e.Icon)?`<img src="${url(e.Icon)}" alt="">`:''}${esc(type)}　${esc(strip(e.Name))}</summary>${tipHTML(e)}</details>`).join('')}`;
+ };
+})();
+
+
 const PANELS = {
-  eq() {
-    const eq = D.armory.ArmoryEquipment || [];
-    if (!eq.length) return empty;
-    return `<div class="eqlist">${eq.map(e => {
-      const t = tipInfo(e);
-      const q = t.q != null && t.q >= 0 ? `<div class="qbar"><i style="--q:${Math.max(0, Math.min(100, +t.q))}%;--qc:${qcolor(+t.q)}"></i>품질 ${esc(t.q)}</div>` : '';
-      return `<div class="eqrow"><div class="eqhead">${url(e.Icon) ? `<img src="${url(e.Icon)}" alt="">` : '<img alt="">'}<div><div class="t">${esc(strip(e.Type))}${t.lv ? ' · 레벨 ' + esc(t.lv) : ''}</div><div class="n">${pill(e.Grade)}${esc(strip(e.Name))}</div>${q}</div></div>${tipHTML(e)}</div>`;
-    }).join('')}</div>`;
-  },
+  eq: GearView,
   eng() {
     const E = D.armory.ArmoryEngraving || {};
     const list = E.Effects || E.ArkPassiveEffects || E.Engravings || [];
@@ -3062,6 +3357,116 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 @media(max-width:480px){
   body:not(.compact):not(.local) .crew button{padding:8px 12px}
 }
+
+/* 조회 기준과 실전 기록을 분리한다. */
+.lb-top,.lb-pair,.lb-tools,.lb-buff,.lb-cp,.gear-card header,.learn-gate>summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lb-top{flex-wrap:wrap;margin:20px 0 14px}
+.lb-top a{font-size:13px;color:var(--arc);text-decoration:none}
+.lb-top a:hover{text-decoration:underline}
+.lb-card,.gear-card,.gear-other,.learn-gate,.sim-inner{border:1px solid var(--hair);border-radius:var(--r);background:white;min-width:0}
+.lb-card{display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr);overflow:hidden;color:var(--ink)}
+.lb-overview{background:linear-gradient(150deg,#f8faff,#eff3fa);border-right:1px solid var(--hair);padding:clamp(18px,2.3vw,34px)}
+.lb-note,.lb-tools>span,.lb-diff,.lb-pair,.lb-rank{font-size:13px;color:#556074}
+.lb-title,.lb-value,.lb-mode,.lb-line>span:first-child,.gear-id,.gear-controls,.gear-controls label,.gear-other summary,.learn-line{display:flex;align-items:center;gap:9px}
+.lb-title{font-weight:700;font-size:clamp(18px,1.7vw,23px);margin-top:9px;line-height:1.25;word-break:keep-all}
+.lb-title img,.lb-line img,.gear-id img,.gear-other img{width:34px;height:34px;border-radius:6px;flex:none;object-fit:cover}
+.lb-title img{width:44px;height:44px;border-radius:9px}
+.lb-value{font:600 clamp(36px,4vw,52px)/1.2 var(--num);letter-spacing:-.055em;margin:14px 0;align-items:baseline;flex-wrap:wrap}
+.lb-value small{font:500 13px var(--font);letter-spacing:0}
+.lb-pair{padding:12px 0;border-block:1px solid var(--hair)}
+.lb-pair b{font-size:16px;color:var(--ink)}
+.lb-rank{margin:24px 0}
+.lb-rank strong{color:#067d63}
+.lb-rank>div{height:6px;border-radius:6px;background:#dfebee;margin-top:9px}
+.lb-rank i{display:block;height:100%;background:#68d6aa;border-radius:inherit}
+.lb-diff{margin-top:6px;color:#965510}
+.lb-chart{padding:18px;min-width:0}
+.lb-tools{flex-wrap:wrap;margin-bottom:10px}
+.lb-mode{border-radius:10px;background:var(--frost);padding:3px;gap:1px}
+.lb-mode button,.lb-line{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.lb-mode button{font-size:13px;font-weight:600;padding:6px 13px;border-radius:8px}
+.lb-mode button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #19253920;color:var(--arc)}
+.lb-tools>span{font-size:12px}
+.lb-tools span i,.lb-tools span b{display:inline-block;vertical-align:middle;width:12px;height:7px;background:#efb0b9;border-radius:2px}
+.lb-tools span b{height:2px;background:#964657}
+.lb-cp,.lb-buff{font-size:14px;padding:7px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
+.lb-cp{background:#eef4ff;color:#24488d;font-weight:600;margin-bottom:3px}
+.lb-buff.key{margin:6px 0 3px;background:#e9fbf4;color:#087059;font-weight:700}
+.lb-line{width:100%;display:grid;grid-template-columns:minmax(165px,32%) minmax(0,1fr) 76px;gap:10px;text-align:left;align-items:center;min-height:36px;padding:5px 9px;font-size:14px;line-height:1.3;border-radius:6px;word-break:keep-all}
+.lb-line img{width:24px;height:24px;border-radius:5px}
+.lb-line strong{text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.lb-line[aria-pressed=true],.lb-line:hover{background:#fff4f6}
+.lb-line[aria-pressed=true] :is(strong,span:first-child){font-weight:750}
+.lb-line.lb-split{border-top:1px solid #e7eaf0;margin-top:5px;padding-top:9px}
+.lb-track{position:relative;height:10px}
+.lb-track b{display:block;height:100%;background:#f1b6bd;border-radius:3px}
+.lb-line[aria-pressed=true] b{background:#e98998}
+.lb-track i{position:absolute;top:4px;height:2px;background:#924456ba}
+.calc .lb-chart p{font-size:12px;margin:10px 6px 0;color:var(--slate)}
+.lab-sim{margin:24px 0}
+.lab-sim>summary,.learn-gate>summary,.learn-item>summary,.gear-item summary,.gear-other summary{cursor:pointer;list-style:none}
+.lab-sim>summary,.learn-gate>summary,.gear-other summary{padding:15px 18px;font-size:16px;font-weight:650}
+.lab-sim>summary{border:1px solid var(--hair);border-radius:12px;background:var(--glass)}
+.lab-sim>summary::after,.gear-other summary::after,.learn-gate>summary::after,.learn-item>summary::after{content:'＋';margin-left:auto;color:var(--slate);float:right}
+.lab-sim[open]>summary::after,.gear-other[open]>summary::after,.learn-gate[open]>summary::after,.learn-item[open]>summary::after{content:'−'}
+.learn-gate,.gear-other{margin-top:10px}
+.learn-gate>summary::after{margin-left:0}
+.learn-gate>summary small{margin-left:auto}
+.learn-ref,.learn-item{padding:14px 18px;border-top:1px solid #e3e6eb}
+.learn-line{flex-wrap:wrap;font-size:13px;color:var(--slate)}
+.learn-line strong{color:var(--ink);font-size:15px;margin-left:auto}
+.learn-item>summary{display:flex;align-items:center;gap:12px}
+.learn-item .learn-line{flex:1}
+.learn-content{font-size:14px;margin:14px 0}
+.gear-layout{display:grid;grid-template-columns:minmax(0,41fr) minmax(0,59fr);gap:14px;align-items:start}
+.gear-card{overflow:hidden}
+.gear-card header{padding:14px 16px 6px;font-size:13px;color:var(--slate)}
+.gear-card h3{margin:0;font-size:17px;color:var(--ink)}
+.gear-controls{flex-wrap:wrap;padding:5px 14px 13px;gap:8px 14px}
+.gear-controls label{cursor:pointer;font-size:12px;gap:5px;color:#4c586e}
+.gear-controls input{appearance:none;width:26px;height:15px;border-radius:16px;cursor:pointer;background:#a6aeba;margin:0;padding:2px;border:0}
+.gear-controls input:before{content:'';display:block;width:11px;height:11px;background:white;border-radius:50%}
+.gear-controls input:checked{background:var(--arc)}
+.gear-controls input:checked:before{transform:translateX(11px)}
+.gear-item{border-top:1px solid #e6e9ef}
+.gear-item summary{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px;padding:9px 14px;align-items:center;min-height:68px}
+.gear-item summary:hover,.gear-item[open] summary{background:#f5f8ff}
+.acc:not(.no-polish):not(.no-magic) summary{grid-template-columns:132px minmax(0,1.28fr) minmax(128px,1fr)}
+.gear-id strong,.gear-id small{display:block;font-size:14px;line-height:1.45}
+.gear-id small{font-size:12px}
+.gear-icon{width:34px;flex:none}
+.gear-icon img{display:block}
+.gear-dots{display:flex;justify-content:space-between;margin-top:4px}
+.gear-dots i{width:5px;height:5px;border-radius:1px;background:#dce1e8}
+.gear-dots .lit{background:#72a4df}
+.gear-dots .lit:last-child{background:#aa86db}
+.gear-opts{font-size:12px;line-height:1.42;color:#556074;word-break:keep-all;overflow-wrap:anywhere}
+.gear-opts b{white-space:nowrap;color:#38699d;font-weight:650}
+.gear-opts .gold{color:#ad6500}.gear-opts .purple{color:#8745b3}.gear-opts .green{color:#248168}
+.no-magic .opt-magic,.no-polish .opt-polish,.gear-more{display:none}
+.with-base .gear-more{grid-column:1/-1;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;background:var(--glass);border-radius:7px;padding:8px}
+.gear-full,.gear-other .tip{padding:12px 16px;font-size:13px}
+.gear-full>.tip{padding:10px 0;margin:0}
+@media(max-width:960px){.gear-layout,.lb-card{grid-template-columns:1fr}.lb-overview{border:0;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;align-items:center}.lb-title,.lb-value,.lb-rank{margin:3px 0}.lb-overview>:first-child,.lb-title,.lb-diff{grid-column:1/-1}}
+@media(max-width:570px){
+ .lb-overview{display:block;padding:16px}.lb-title{margin:8px 0}.lb-value{font-size:36px}.lb-rank{margin:12px 0}.lb-pair{padding:6px 0}
+ .lb-chart{padding:12px 8px}.lb-line{grid-template-columns:minmax(0,1fr) 64px;gap:3px 8px;padding:6px 5px;font-size:13px}
+ .lb-line>span:first-child{grid-column:1;grid-row:1}.lb-line strong{grid-row:1;grid-column:2}
+ .lb-track{grid-column:1/-1;margin-left:32px;height:6px}.lb-track i{top:2px}
+ .gear-item summary,.acc:not(.no-polish):not(.no-magic) summary{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px 12px}
+ .gear-id{grid-column:1/-1}.gear-id>span:last-child{display:flex;gap:10px;align-items:center}
+ .gear-opts{grid-column:1/-1}.acc:not(.no-polish):not(.no-magic) :is(.opt-polish,.opt-magic){grid-column:auto}
+ .gear-controls{gap:7px}.gear-controls label{font-size:11px}
+ .learn-line strong{margin:0}.learn-ref,.learn-item{padding:10px}.learn-gate>summary{padding:12px;font-size:14px}
+}
+
+.calc :is(.lab-sim,.learn-gate,.learn-item)>summary::before{display:none}
+#learned,.lab-sim{scroll-margin-top:132px}
+.lb-jump{margin-top:16px;border:1px solid var(--hair);font-size:13px;font-weight:600;color:var(--ink);padding:8px 14px;background:white;border-radius:10px}
+.lb-jump:hover{border-color:var(--arc);color:var(--arc)}
+.lb-overview{position:relative}
+@media(min-width:961px){.lb-overview{display:flex;flex-direction:column;align-items:stretch}.lb-jump{align-self:flex-start}}
+.lb-title img,.lb-line img,.gear-id img{background:#e9edf4}
 </style>
 </body>
 </html>

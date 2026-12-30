@@ -72,7 +72,7 @@ a{color:inherit}
   <div class="wrap navin">
     <div class="navl">
       <a class="logo" href="#" id="home">loa lookup</a>
-      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li></ul>
+      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li></ul>
     </div>
   </div>
 </header>
@@ -93,6 +93,28 @@ body.compact .lede{display:none}
 .badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cobalt);background:var(--aqua);box-shadow:var(--shadow-s);padding:7px 14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin:18px 0 0}
 .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cobalt)}
 .crewsec{border-top:1px solid var(--cobalt);border-bottom:1px solid var(--cobalt);padding:28px 0}
+.hwopen{margin-top:18px}
+.hw-sec{padding:40px 0 70px}
+.hw-sec h2{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;font-weight:400;margin:6px 0 8px;line-height:1}
+.hw-sec .kicker{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.hw-band{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--cobalt);box-shadow:var(--shadow);background:var(--paper);margin:22px 0}
+.hw-band .tile{padding:16px 18px}.hw-band .tile+.tile{border-left:1px solid var(--cobalt)}
+.hw-band .tile em{font-style:normal;font-size:12px;display:block}.hw-band .tile b{font-size:clamp(20px,3vw,30px);font-weight:500;letter-spacing:-.03em;display:block;margin:2px 0}.hw-band .tile span{font-size:12px;opacity:.85}
+.hw-owners{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hw-owner{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1px solid var(--cobalt);background:var(--paper);color:var(--cobalt);padding:14px 16px;box-shadow:var(--shadow-s);font:inherit;cursor:pointer}
+.hw-owner.on{background:var(--cobalt);color:var(--ivory)}.hw-owner.on .meter i{background:var(--ivory)}
+.hw-owner b{font-size:16px;font-weight:600;word-break:keep-all}.hw-owner span,.hw-owner small{font-size:12px}
+.hw-owner .meter{width:100%;height:5px;background:#dcdfef;border-radius:4px;overflow:hidden;display:block}.hw-owner .meter i{display:block;height:100%;background:var(--cobalt)}
+.hw-detail{margin-top:28px}
+.hw-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;margin-bottom:10px}.hw-head h3{margin:0;font-size:22px;font-weight:500}.hw-head span{font-size:13px}
+.hw-char{border:1px solid var(--rule);background:var(--paper);padding:12px 14px;margin:10px 0;border-radius:10px}.hw-char.hide{opacity:.55}
+.hw-cname{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:6px}.hw-cname b{font-size:16px}.hw-cname>span{font-size:12px;color:var(--mute)}
+.hw-tools{margin-left:auto;display:flex;gap:14px;font-size:12px}.hw-tools label{display:inline-flex;gap:4px;align-items:center}
+.hw-raid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto minmax(64px,auto);gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--rule);font-size:14px}
+.hw-raid.off .hw-check span{opacity:.5}.hw-check{display:inline-flex;gap:8px;align-items:center}.hw-check input{width:18px;height:18px}
+.hw-raid select{font:inherit;font-size:13px;color:var(--cobalt);background:var(--ivory);border:1px solid var(--rule);border-radius:6px;padding:4px 6px}
+.hw-gold{display:inline-flex;gap:4px;align-items:center;font-size:12px}.hw-g{text-align:right;font-variant-numeric:tabular-nums;font-size:13px}.hw-g i{font-style:normal;font-size:11px}
+@media(max-width:640px){.hw-owners{grid-template-columns:repeat(2,minmax(0,1fr))}.hw-band{grid-template-columns:1fr}.hw-band .tile+.tile{border-left:0;border-top:1px solid var(--cobalt)}.hw-raid{grid-template-columns:minmax(0,1fr) auto auto;}.hw-raid .hw-g{grid-column:1/-1;text-align:left}.hw-tools{margin-left:0}}
 .crewhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
 .crew{display:flex;flex-wrap:wrap;gap:12px}
 .crew button{border:1px solid var(--cobalt);background:var(--ivory);color:var(--cobalt);border-radius:999px;padding:10px 22px;min-height:42px;font-size:14px;box-shadow:var(--shadow-s);transition:background-color .16s,color .16s,transform .1s}
@@ -125,8 +147,10 @@ body.compact .lede{display:none}
     <div class="crewhead"><span>바로가기</span><span class="mute">눌러서 바로 조회</span></div>
     <div class="crew" id="crew" aria-label="바로가기"></div>
     <div class="chips" id="recent"></div>
+    <button type="button" class="ghost hwopen" id="hwOpen">이번 주 숙제 · 6명 골드 보기 →</button>
   </div>
 </section>
+<main class="wrap" id="hw" hidden></main>
 
 <style>
 .profile{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:stretch;padding:56px 0 0}
@@ -144,9 +168,9 @@ body.compact .lede{display:none}
 .big strong{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.04em;font-weight:400}
 .plist{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:28px 0 0;font-size:15px;padding-top:18px;border-top:1px solid var(--rule)}
 .plist dt{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.03em;padding-top:2px}.plist dd{margin:0}
-.pimg{background:#e1e3df;border:1px solid var(--cobalt);box-shadow:var(--shadow);display:flex;align-items:flex-end;justify-content:center;overflow:hidden;min-height:380px}
-.pimg img{width:100%;height:440px;object-fit:cover;object-position:center 15%}
-@media(max-width:760px){.profile{grid-template-columns:1fr;padding-top:32px}.pimg{min-height:300px;order:-1}.pimg img{height:340px}}
+.pimg{position:relative;background:#16181d;border:1px solid var(--cobalt);box-shadow:var(--shadow);overflow:hidden;min-height:440px}
+.pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 15%}
+@media(max-width:760px){.profile{grid-template-columns:1fr;padding-top:32px}.pimg{min-height:340px;order:-1}}
 </style>
 <main class="wrap" id="res" hidden>
   <section class="profile">
@@ -649,6 +673,7 @@ function show(name, d) {
   if(CREW.includes(name)&&!D)tab='dl';
   D = d; current = name; status('');
   document.body.classList.add('compact');
+  $('hw').hidden = true;
   $('res').hidden = false;
   const P = d.armory.ArmoryProfile || {};
   $('pMeta').textContent = [P.ServerName, P.CharacterClassName, P.CharacterLevel != null ? 'Lv.' + P.CharacterLevel : ''].filter(Boolean).join(' · ');
@@ -2073,6 +2098,25 @@ const parseDur = raw => {
 const parseBig = s => { s = String(s ?? '').replace(/,/g, '').trim(); if (!s) return null; let mul = 1; if (/억/.test(s)) { mul = 1e8; s = s.replace(/억.*/, ''); } else if (/만/.test(s)) { mul = 1e4; s = s.replace(/만.*/, ''); } const n = parseFloat(s); return isFinite(n) ? n * mul : null; };
 const parseP = s => { const n = parseFloat(String(s ?? '').replace(/[,%\s]/g, '')); return isFinite(n) ? n : null; };
 
+// 판독 보정: 스킬 이름은 이 캐릭터의 스킬 이름 중 가장 가까운 것으로, 지표는 종합 화면 것만, 콘텐츠 이름은 이전 기록과 맞춤
+const editDist=(a,b)=>{a=[...a];b=[...b];const d=Array.from({length:a.length+1},(_,i)=>[i,...Array(b.length).fill(0)]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]};
+function faNear(name,known){
+  const x=nkey(name);if(!x)return name;
+  let best=null,bd=1e9;for(const k of known){const d=editDist(x,nkey(k));if(d<bd){bd=d;best=k}}
+  return best&&bd<=Math.max(1,Math.floor([...x].length/3))?best:name;
+}
+function faFix(scans){
+  const b=DEAL.chars[FA.who]||{}, known=new Set([...(D.armory?.ArmorySkills||[]).map(s=>s.Name),...(b.share||[]).map(l=>l.split(/ ×| — /)[0]),...Object.keys(Combat.table),'기본 공격','기타','신의 증명','빛의 해방','신념의 빛','브륀디아의 의식','브륀디아의 성역']);
+  const fix=r=>r&&r.name?{...r,name:faNear(r.name,known)}:r;
+  const top=scans.filter(x=>x.page==='종합').length?scans.filter(x=>x.page==='종합'):scans.filter(x=>x.duration_s>0);
+  const prev=(FA.records||[]).map(x=>x.content).filter(Boolean);
+  return scans.map(x=>{
+    let content=x.content||'';
+    if(content&&prev.length){const near=prev.map(p=>[p,editDist(nkey(p),nkey(content))]).sort((a,b)=>a[1]-b[1])[0];if(near&&near[1]<=3)content=near[0]}
+    return {...x,content,skills:(x.skills||[]).map(fix),assists:(x.assists||[]).map(fix),metrics:top.length&&!top.includes(x)?[]:x.metrics||[]};
+  });
+}
 // 여러 장의 읽기 결과를 하나로 합치기 (요약은 값이 있는 쪽, 스킬은 이름 기준으로 합침)
 function faMerge(list) {
   const d = { content: '', duration_s: null, total_damage: null, dps: null, metrics: [], skills: [] };
@@ -2090,7 +2134,10 @@ function faMerge(list) {
     }
   }
   if (d.dps == null && d.total_damage && d.duration_s) d.dps = d.total_damage / d.duration_s;
-  if(d.total_damage>0)for(const s of d.skills)if(s.share==null&&s.damage!=null)s.share=s.damage/d.total_damage*100;
+  if(d.total_damage>0)for(const s of d.skills){
+    if(s.share>0&&s.damage>0){const r=d.total_damage*s.share/100/s.damage,k=Math.round(Math.log10(r));if(k&&Math.abs(r/10**k-1)<.06)s.damage*=10**k}
+    if(s.share==null&&s.damage!=null)s.share=s.damage/d.total_damage*100;
+  }
   return d;
 }
 
@@ -2307,22 +2354,25 @@ async function faDelete(id) {
 async function faRun() {
   if (!FA.images.length || FA.busy) return;
   const job=FA.job=Symbol();
-  FA.busy = true; FA.msg = 'AI가 이미지를 읽고 있어요. 장당 10~30초쯤 걸려요.'; FA.msgErr = false; renderPanel();
+  FA.busy = true; FA.msg = 'AI가 이미지를 읽고 있어요. 여러 장을 동시에 읽고, 보통 1~2분 걸려요.'; FA.msgErr = false; renderPanel();
   try {
-    const j = await faApi('analyze/' + encodeURIComponent(FA.who), { method: 'POST', body: JSON.stringify({ images: FA.images }) });
+    // 한 장씩 따로 보내 동시에 읽는다
+    const results = await Promise.all(FA.images.map(img => faApi('analyze/' + encodeURIComponent(FA.who), { method: 'POST', body: JSON.stringify({ images: [img] }) })
+      .then(j => (j.results || [])[0] || { error: 'empty' }).catch(e => { if (e.message === 'daily_limit' || e.message === 'NET') throw e; return { error: e.message }; })));
+    const j = { results };
     if(FA.job!==job)return;
     const ok = (j.results || []).filter(r => r.data);
-    const dates=new Set(ok.map(x=>x.data.recorded_at?.trim()).filter(Boolean));
+    // 판독한 기록 시각이 서로 다르면 경고만 (글자 판독이 한두 글자 틀리는 경우가 있어 막지 않음)
+    const dates=new Set(ok.map(x=>String(x.data.recorded_at||'').replace(/\D/g,'')).filter(x=>x.length>=12));
     const times=ok.map(x=>x.data.duration_s).filter(x=>x>0);
-    if(dates.size>1||(times.length&&Math.max(...times)-Math.min(...times)>2)){
-      throw Error('different_fights');
-    }
-    const scans=ok.map(r=>r.data);
+    const mixed=dates.size>1||(times.length&&Math.max(...times)-Math.min(...times)>2);
+    const scans=faFix(ok.map(r=>r.data));
     const role=current==='초구'?'support':'dealer';
-    FA.draft=faMerge(scans.map(x=>x.role&&x.role!==role?{...x,dps:null,total_damage:null}:x));
+    FA.draft=faMerge(scans.map(x=>x.role&&x.role!==role&&x.page!=='종합'?{...x,dps:null,total_damage:null}:x));
     FA.preview=ok.length?FA.draft:null;
     const bad = (j.results || []).length - ok.length;
     FA.msg = ok.length ? (bad ? `${bad}장은 읽지 못했어요. 읽은 값을 확인해 주세요.` : '판독 결과로 평가했어요. 수치가 다르면 아래에서 수정한 뒤 다시 평가하세요.') : '이미지를 읽지 못했어요. 직접 입력해 주세요.';
+    if (ok.length && mixed) FA.msg += ' 캡처마다 기록 시각이나 전투 시간이 다르게 읽혔어요. 같은 전투인지 확인해 주세요.';
     if(current==='초구'&&ok.length&&ok.every(r=>r.data.role==='dealer'))FA.msg+=' 조력 피해로 확인되지 않은 총 피해량과 DPS는 비워 두었어요.';
     FA.msgErr = !ok.length;
   } catch (e) { if(FA.job!==job)return;FA.msg = faErr(e); FA.msgErr = true; }
@@ -2481,13 +2531,195 @@ $('toDeal').addEventListener('click', async e => {
   tab = 'dl'; renderTabs(); renderPanel();
   $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('home').addEventListener('click', e => { e.preventDefault(); document.body.classList.remove('compact'); $('res').hidden = true; status(''); $('q').focus(); });
+$('home').addEventListener('click', e => { e.preventDefault(); document.body.classList.remove('compact'); $('res').hidden = true; $('hw').hidden = true; status(''); $('q').focus(); });
+$('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
+$('hwOpen').addEventListener('click', () => HW.open());
+
+
+// ===== 숙제: 6명 원정대의 주간 레이드 체크와 골드 합계. 기록은 중계 서버에 저장하고, 고치기는 본캐 비밀번호로 =====
+const HW = (() => {
+  // 12/23 입장 조건·보상표: [난이도, 입장 레벨, 전투력, 총 골드, 귀속 골드]
+  const RAIDS = [
+    { id: 'bel', name: '벨가르딘', diffs: [['나이트메어', 1790, 8800, 75000, 0], ['마스터', 1765, 5700, 62000, 15500], ['하드', 1740, 3400, 50000, 25000], ['노말', 1715, 2000, 40000, 40000]] },
+    { id: 'ser', name: '세르카', diffs: [['나이트메어', 1765, 6900, 64000, 16000], ['마스터', 1740, 4400, 50000, 25000], ['하드', 1715, 2650, 42000, 31500], ['노말', 1700, 1250, 30000, 30000]] },
+    { id: 'cat', name: '지평의 성당', diffs: [['마스터', 1740, 3900, 50000, 50000], ['하드', 1715, 2350, 40000, 40000], ['노말', 1700, 1000, 30000, 30000]] }
+  ];
+  const GOLD_RAIDS = 2, GOLD_CHARS = 6, MIN_LV = 1700;
+  const S = { owner: null, data: {}, pins: {}, roster: {}, cp: {}, loaded: false, msg: '', err: false, timer: null, saving: false };
+  const lv = s => num(String(s ?? '').replace(/,/g, ''));
+  const cpOf = s => num(String(s ?? '').replace(/,/g, ''));
+  const won = n => (n || 0).toLocaleString('ko-KR');
+  // 매주 수요일 오전 6시(한국 시간)에 초기화
+  function weekStart(now = Date.now()) {
+    const k = new Date(now + 9 * 3600e3), day = k.getUTCDay(), back = (day - 3 + 7) % 7;
+    let s = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - back, 6) - 9 * 3600e3;
+    if (s > now) s -= 7 * 86400e3;
+    return s;
+  }
+  const weekKey = () => new Date(weekStart() + 9 * 3600e3).toISOString().slice(0, 10);
+  const fmtDay = t => { const d = new Date(t + 9 * 3600e3); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + '일월화수목금토'[d.getUTCDay()] + ')'; };
+  const diffOf = (raid, d) => RAIDS.find(r => r.id === raid)?.diffs.find(x => x[0] === d);
+  const best = (raid, l, cp) => RAIDS.find(r => r.id === raid).diffs.find(x => l >= x[1] && (!cp || cp >= x[2]));
+  // 처음 보는 캐릭터: 벨가르딘·세르카에서 골드, 지평의 성당은 입장만 (둘 중 하나를 못 가면 지평의 성당에서 골드)
+  function plan(l, cp) {
+    const list = RAIDS.map(r => ({ id: r.id, d: best(r.id, l, cp) })).filter(x => x.d);
+    return Object.fromEntries(list.map((x, i) => [x.id, { d: x.d[0], g: i < GOLD_RAIDS }]));
+  }
+  function chars(owner) {
+    const d = S.data[owner] || {}, saved = d.chars || {}, sib = S.roster[owner];
+    const list = sib ? sib.filter(c => lv(c.ItemAvgLevel) >= MIN_LV).map(c => ({ name: c.CharacterName, cls: c.CharacterClassName, lv: lv(c.ItemAvgLevel) }))
+      : Object.entries(saved).map(([name, c]) => ({ name, cls: c.cls || '', lv: c.lv || 0 }));
+    list.sort((a, b) => b.lv - a.lv);
+    return list.map((c, i) => {
+      const s = saved[c.name] || {}, cp = cpOf(S.cp[c.name]) || s.cp || 0;
+      return { ...c, cp, on: s.on ?? true, gold: s.gold ?? (i < GOLD_CHARS), raids: s.raids || plan(c.lv, cp) };
+    });
+  }
+  function done(owner) { const d = S.data[owner]; return d && d.week === weekKey() ? d.done || {} : {}; }
+  // 레이드 1개 골드: 지정 캐릭터가 아니면 전액 귀속
+  function gold(c, id, r) {
+    const x = diffOf(id, r.d); if (!x || !r.g) return { total: 0, bound: 0 };
+    return { total: x[3], bound: c.gold ? x[4] : x[3] };
+  }
+  function sums(owner) {
+    const dn = done(owner);
+    let plan = 0, got = 0, bound = 0, n = 0, m = 0;
+    for (const c of chars(owner)) {
+      if (!c.on) continue;
+      for (const [id, r] of Object.entries(c.raids)) {
+        const g = gold(c, id, r); plan += g.total; n++;
+        if (dn[c.name]?.[id]) { got += g.total; bound += g.bound; m++; }
+      }
+    }
+    return { plan, got, bound, trade: got - bound, n, m };
+  }
+  async function api(path, opt = {}) {
+    const r = await fetch(PROXY + '/hw' + path, { ...opt, headers: { accept: 'application/json', ...(opt.body ? { 'content-type': 'application/json' } : {}) } });
+    let j = null; try { j = await r.json(); } catch {}
+    if (!r.ok) { const e = new Error((j && j.error) || String(r.status)); e.data = j; throw e; }
+    return j;
+  }
+  async function load() {
+    try { const j = await api(''); S.data = j.owners || {}; S.pins = j.pins || {}; S.loaded = true; }
+    catch (e) { S.loaded = true; S.msg = '숙제 기록을 불러오지 못했어요 (' + e.message + ')'; S.err = true; }
+    render();
+  }
+  async function roster(owner) {
+    if (S.roster[owner]) return;
+    try {
+      const sib = await call('/characters/' + encodeURIComponent(owner) + '/siblings');
+      S.roster[owner] = Array.isArray(sib) ? sib : [];
+      render();
+      const want = S.roster[owner].filter(c => lv(c.ItemAvgLevel) >= MIN_LV && S.cp[c.CharacterName] == null);
+      await Promise.all(want.map(async c => {
+        try { const p = await call('/armories/characters/' + encodeURIComponent(c.CharacterName) + '/profiles'); S.cp[c.CharacterName] = p?.CombatPower ?? p?.ArmoryProfile?.CombatPower ?? ''; }
+        catch { S.cp[c.CharacterName] = ''; }
+      }));
+      render();
+    } catch (e) { S.roster[owner] = null; S.msg = '원정대를 불러오지 못했어요.'; S.err = true; render(); }
+  }
+  function pin(owner) {
+    const k = 'loa-pin-' + owner; let p = store.get(k, '');
+    if (!p) p = (prompt(S.pins[owner] ? owner + '의 비밀번호 4자리를 입력해 주세요. (전투 분석과 같은 번호)' : owner + '의 숙제를 지킬 비밀번호 4자리를 정해 주세요. 전투 분석 기록에도 같은 번호를 써요.') || '').trim();
+    return p || null;
+  }
+  // 바꾼 내용을 1초 뒤 한 번에 저장
+  function queue(owner) {
+    clearTimeout(S.timer);
+    S.timer = setTimeout(() => save(owner), 900);
+  }
+  async function save(owner) {
+    const p = pin(owner); if (!p) { S.msg = '비밀번호가 없어 저장하지 않았어요. 새로고침하면 원래대로 돌아가요.'; S.err = true; return render(); }
+    S.saving = true; render();
+    try {
+      const j = await api('/' + encodeURIComponent(owner), { method: 'POST', body: JSON.stringify({ pin: p, data: S.data[owner] }) });
+      store.set('loa-pin-' + owner, p); S.pins[owner] = true; S.msg = j.created ? '저장했어요. 비밀번호는 이 기기에 기억해 둘게요.' : '저장했어요.'; S.err = false;
+    } catch (e) {
+      if (/pin_/.test(e.message)) store.del('loa-pin-' + owner);
+      S.msg = (FA_ERR[e.message] || '저장하지 못했어요 (' + e.message + ')') + (e.data?.left != null ? ' (남은 시도 ' + e.data.left + '번)' : ''); S.err = true;
+    }
+    S.saving = false; render();
+  }
+  function edit(owner, fn) {
+    const d = S.data[owner] = S.data[owner] || {};
+    if (d.week !== weekKey()) { d.week = weekKey(); d.done = {}; }
+    d.chars = d.chars || {};
+    for (const c of chars(owner)) d.chars[c.name] = d.chars[c.name] || { on: c.on, gold: c.gold, raids: c.raids, cls: c.cls, lv: c.lv, cp: c.cp };
+    fn(d); d.at = new Date().toISOString(); render(); queue(owner);
+  }
+  function overview() {
+    const all = CREW.map(o => ({ o, s: sums(o), set: !!S.data[o]?.chars }));
+    const tot = all.reduce((a, x) => ({ plan: a.plan + x.s.plan, got: a.got + x.s.got, trade: a.trade + x.s.trade }), { plan: 0, got: 0, trade: 0 });
+    return '<div class="hw-band">' + card('6명 이번 주 골드', won(tot.got), '예정 ' + won(tot.plan)) + card('유통 골드', won(tot.trade), '거래 가능') + card('초기화', fmtDay(weekStart() + 7 * 86400e3) + ' 06:00', '매주 수요일') + '</div>' +
+      '<div class="hw-owners">' + all.map(({ o, s, set }) => '<button type="button" class="hw-owner' + (S.owner === o ? ' on' : '') + '" data-hw="' + esc(o) + '"><b>' + esc(o) + '</b><span>' + (set ? won(s.got) + ' / ' + won(s.plan) + ' 골드' : '아직 설정 안 함') + '</span><span class="meter"><i style="width:' + (s.n ? s.m / s.n * 100 : 0) + '%"></i></span><small>' + (set ? '레이드 ' + s.m + ' / ' + s.n : '눌러서 원정대 불러오기') + '</small></button>').join('') + '</div>';
+  }
+  function detail(owner) {
+    const list = chars(owner), dn = done(owner), s = sums(owner), mine = !!store.get('loa-pin-' + owner, '');
+    if (!list.length) return '<p class="mute">' + (S.roster[owner] === undefined ? '원정대를 불러오는 중…' : '1700 이상 캐릭터가 없어요.') + '</p>';
+    const gc = list.filter(c => c.on && c.gold).length;
+    const head = '<div class="hw-head"><h3>' + esc(owner) + ' 원정대</h3><span>' + won(s.got) + ' / ' + won(s.plan) + ' 골드 · 유통 ' + won(s.trade) + ' · 귀속 ' + won(s.bound) + '</span></div>' +
+      (mine ? '' : brief('보기만 할 수 있어요. 체크하면 ' + esc(owner) + '의 비밀번호를 물어봐요.')) + (gc > GOLD_CHARS ? warnNote('골드 지정 캐릭터가 ' + gc + '명이에요. 6명을 넘는 캐릭터의 골드는 전부 귀속으로 계산해요.') : '');
+    return head + list.map(c => {
+      const raids = RAIDS.map(r => {
+        const p = c.raids[r.id], opts = r.diffs.filter(x => c.lv >= x[1]);
+        if (!opts.length) return '';
+        const g = p ? gold(c, r.id, p) : { total: 0 }, ok = p && (!c.cp || c.cp >= (diffOf(r.id, p.d)?.[2] || 0));
+        return '<div class="hw-raid' + (p ? '' : ' off') + '">' +
+          '<label class="hw-check"><input type="checkbox" data-done="' + esc(c.name) + '|' + r.id + '"' + (dn[c.name]?.[r.id] ? ' checked' : '') + (p ? '' : ' disabled') + '><span>' + r.name + '</span></label>' +
+          '<select data-diff="' + esc(c.name) + '|' + r.id + '" aria-label="' + r.name + ' 난이도"><option value="">안 함</option>' + opts.map(x => '<option' + (p?.d === x[0] ? ' selected' : '') + '>' + x[0] + '</option>').join('') + '</select>' +
+          '<label class="hw-gold"><input type="checkbox" data-gold="' + esc(c.name) + '|' + r.id + '"' + (p?.g ? ' checked' : '') + (p ? '' : ' disabled') + '>골드</label>' +
+          '<span class="hw-g">' + (p?.g ? won(g.total) : '—') + (p && !ok ? ' <i class="down">전투력 부족</i>' : '') + '</span></div>';
+      }).join('');
+      const golds = Object.values(c.raids).filter(r => r.g).length;
+      return '<div class="hw-char' + (c.on ? '' : ' hide') + '"><div class="hw-cname"><b>' + esc(c.name) + '</b><span>' + esc(c.cls) + ' · ' + c.lv.toFixed(2) + (c.cp ? ' · 전투력 ' + won(Math.round(c.cp)) : '') + '</span>' +
+        '<span class="hw-tools"><label><input type="checkbox" data-gc="' + esc(c.name) + '"' + (c.gold ? ' checked' : '') + '>골드 지정</label><label><input type="checkbox" data-on="' + esc(c.name) + '"' + (c.on ? ' checked' : '') + '>숙제</label></span></div>' +
+        (c.on ? raids + (golds > GOLD_RAIDS ? warnNote('골드 받는 레이드가 ' + golds + '개예요. 캐릭터당 ' + GOLD_RAIDS + '개까지 골드를 받아요.') : '') : '') + '</div>';
+    }).join('') + brief('난이도는 입장 레벨과 전투력을 함께 보고 가장 높은 곳을 먼저 골라 둬요. 골드 지정은 원정대에서 유통 골드를 받는 6명이고, 나머지는 전액 귀속이에요. 더보기 비용은 빼지 않았어요.');
+  }
+  function render() {
+    const el = $('hw'); if (!el || el.hidden) return;
+    const k = weekStart();
+    el.innerHTML = '<section class="hw-sec"><div class="hw-top"><div><span class="kicker">LOA LOOKUP / 숙제</span><h2>이번 주 숙제</h2><p class="mute small">' + fmtDay(k) + ' 06:00 ~ ' + fmtDay(k + 7 * 86400e3) + ' 06:00 · 6명 모두 볼 수 있고, 고치기는 각자 본캐 비밀번호로 해요.</p></div></div>' +
+      (S.msg ? '<p class="status' + (S.err ? ' err' : '') + '">' + esc(S.msg) + (S.saving ? ' …' : '') + '</p>' : S.saving ? '<p class="status">저장 중…</p>' : '') +
+      (S.loaded ? overview() + (S.owner ? '<div class="hw-detail">' + detail(S.owner) + '</div>' : '') : '<p class="mute">불러오는 중…</p>') + '</section>';
+  }
+  function open(owner) {
+    $('res').hidden = true; $('hw').hidden = false; document.body.classList.add('compact');
+    if (owner) S.owner = owner;
+    if (!S.loaded) load(); else render();
+    if (S.owner) roster(S.owner);
+    $('hw').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function bind() {
+    const el = $('hw');
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-hw]'); if (!b) return;
+      S.owner = b.dataset.hw; S.msg = ''; render(); roster(S.owner);
+    });
+    el.addEventListener('change', e => {
+      const t = e.target, o = S.owner; if (!o) return;
+      const [n, id] = String(t.dataset.done || t.dataset.diff || t.dataset.gold || t.dataset.gc || t.dataset.on || '').split('|');
+      if (!n) return;
+      edit(o, d => {
+        const c = d.chars[n];
+        if (t.dataset.done) { d.done[n] = d.done[n] || {}; if (t.checked) d.done[n][id] = true; else delete d.done[n][id]; }
+        else if (t.dataset.diff) { if (t.value) c.raids[id] = { d: t.value, g: c.raids[id]?.g ?? true }; else { delete c.raids[id]; if (d.done[n]) delete d.done[n][id]; } }
+        else if (t.dataset.gold) c.raids[id].g = t.checked;
+        else if (t.dataset.gc) c.gold = t.checked;
+        else if (t.dataset.on) c.on = t.checked;
+      });
+    });
+  }
+  return { open, bind, render, weekKey, weekStart, plan, sums, chars, S, RAIDS };
+})();
 
 renderCrew();
 renderRecent();
 renderFav();
 faBind();
 labBind();
+HW.bind();
+if (location.hash === '#hw') setTimeout(() => HW.open(), 0);
 if(localMode){
   document.body.classList.add('local');
   document.querySelector('.crewhead').innerHTML='<b>loa lookup　/　전투 계산기</b><span>저장된 6인 세팅</span>';

@@ -1288,7 +1288,7 @@ const Ark=(()=>{
   const plain=x=>strip(x).replace(/\|+/g,'').replace(/[ \t]+/g,' ').trim();
   const norm=x=>plain(x).replace(/\s+/g,'');
   const lines=x=>plain(x).split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  const rich=x=>esc(x).replace(/([+−-]?\d[\d,]*(?:\.\d+)?(?:%|초|m|P|회|중첩)?)/g,'<strong>$1</strong>');
+  const rich=x=>String(x).split(/([+−-]?\d[\d,]*(?:\.\d+)?(?:%|초|m|P|회|중첩)?)/g).map((part,i)=>i%2?'<strong>'+esc(part)+'</strong>':esc(part)).join('');
   const para=t=>'<p>'+rich(t)+'</p>';
   const none='<p class="ark-muted">API에 효과 설명이 없습니다.</p>';
   const icon=x=>url(x.Icon)?'<img loading="lazy" src="'+url(x.Icon)+'" alt="">':'';

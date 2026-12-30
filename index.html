@@ -52,7 +52,11 @@ body.compact .hero h1,body.compact .hero .sub{display:none}
 .search:focus-within{border-color:var(--acc)}
 .search input{flex:1;border:0;background:none;padding:10px 14px;font-size:17px;outline:none}
 .search button{border:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:0 22px;min-height:48px;font-weight:600}
-.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.crew{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:640px;margin:20px auto 0}
+.crew button{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:8px 16px;min-height:42px;font-weight:600;font-size:14px}
+.crew button:hover{border-color:var(--ink)}
+.crew button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
 .chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute);min-height:36px}
 .chip:hover{color:var(--ink);border-color:var(--ink)}
 .chip.fav{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent);background:var(--accs)}
@@ -67,6 +71,7 @@ body.compact .hero h1,body.compact .hero .sub{display:none}
       <input id="q" placeholder="캐릭터 닉네임" autocomplete="off" aria-label="캐릭터 닉네임">
       <button type="submit">검색</button>
     </form>
+    <div class="crew" id="crew" aria-label="바로가기"></div>
     <div class="chips" id="recent"></div>
     <p class="status" id="status"></p>
   </div>
@@ -273,7 +278,7 @@ function show(name, d) {
   const stats = (P.Stats || []).slice().sort((x, y) => (order.indexOf(x.Type) + 1 || 99) - (order.indexOf(y.Type) + 1 || 99));
   $('stats').innerHTML = stats.map(st => `<div class="stat"><span class="lbl">${esc(strip(st.Type))}</span><b>${fmt(st.Value)}</b></div>`).join('');
   $('stats').hidden = !stats.length;
-  renderTabs(); renderPanel(); renderFav();
+  renderTabs(); renderPanel(); renderFav(); renderCrew();
   document.title = `${P.CharacterName || name} · 로아 캐릭터 조회`;
 }
 
@@ -407,9 +412,13 @@ function renderPanel() {
   if (tab === 'raw') $('rawpre').textContent = JSON.stringify(D, null, 2);
 }
 
+const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤'];
+function renderCrew() {
+  $('crew').innerHTML = CREW.map(n => `<button type="button" data-n="${esc(n)}" aria-current="${n === current}">${esc(n)}</button>`).join('');
+}
 function renderRecent() {
-  const f = store.get('loa-fav', []);
-  const r = store.get('loa-recent', []).filter(n => !f.includes(n)).slice(0, 6);
+  const f = store.get('loa-fav', []).filter(n => !CREW.includes(n));
+  const r = store.get('loa-recent', []).filter(n => !f.includes(n) && !CREW.includes(n)).slice(0, 6);
   $('recent').innerHTML = f.map(n => `<button class="chip fav" type="button" data-n="${esc(n)}">★ ${esc(n)}</button>`).join('')
     + r.map(n => `<button class="chip" type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('');
 }
@@ -429,6 +438,7 @@ function openKey() {
 
 $('sf').addEventListener('submit', e => { e.preventDefault(); search($('q').value); });
 $('recent').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) search(b.dataset.n); });
+$('crew').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) search(b.dataset.n); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; renderTabs(); renderPanel(); });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('[data-n]');
@@ -454,6 +464,7 @@ $('kf').addEventListener('submit', e => {
 });
 $('home').addEventListener('click', e => { e.preventDefault(); document.body.classList.remove('compact'); $('res').hidden = true; status(''); $('q').focus(); });
 
+renderCrew();
 renderRecent();
 const last = store.get('loa-recent', [])[0];
 if (!store.get('loa-key', '')) status('처음이라면 오른쪽 위 ‘API 키’에서 키를 먼저 저장해 주세요.');

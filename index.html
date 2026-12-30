@@ -68,7 +68,7 @@ a{color:inherit}
 .count{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border:1px solid var(--cobalt);border-radius:999px;font-size:12px;padding:0 6px}
 @media(max-width:640px){.links{display:none}.navin{height:56px}.xs-hide{display:none}}
 </style>
-<div class="strip" id="strip"><span>바로가기 7명 · 그 원정대까지 키 없이 조회</span><span class="xs-hide">&nbsp;· 피해 · 조력 계산은 세팅별 추정치</span></div>
+<div class="strip" id="strip"><span>모든 캐릭터를 키 없이 조회</span><span class="xs-hide">&nbsp;· 피해 · 조력 계산은 세팅별 추정치</span></div>
 <header class="nav">
   <div class="wrap navin">
     <div class="navl">
@@ -133,7 +133,7 @@ body.compact .lede{display:none}
 </style>
 <section class="hero" id="top">
   <div class="wrap">
-    <div class="hmeta"><span>로스트아크 캐릭터 조회</span><span class="hdate" id="hDate"></span><span>바로가기 7명 · 원정대까지 키 없이</span></div>
+    <div class="hmeta"><span>로스트아크 캐릭터 조회</span><span class="hdate" id="hDate"></span><span>모든 캐릭터를 키 없이 조회</span></div>
     <h1 class="mark" aria-label="loa lookup"><span class="wm" aria-hidden="true">LOA LOOKUP</span></h1>
     <p class="lede">장비 · 각인 · 아크패시브 · 아크그리드 · 딜 분석을 한 번에.</p>
     <form class="search" id="sf">
@@ -318,7 +318,7 @@ footer .fmark{font-size:40px;letter-spacing:-.06em;text-transform:none;margin:0 
 <dialog id="dlg">
   <form id="kf">
     <h3>API 키</h3>
-    <p class="mute">키가 없어도 이 사이트 주소에서는 바로가기 7명과 그 원정대 캐릭터를 조회할 수 있어요. 다른 캐릭터도 조회하려면 로스트아크 개발자 사이트(developer-lostark.game.onstove.com)에서 받은 키를 넣어 주세요. 키는 이 기기의 이 브라우저에만 저장돼요.</p>
+    <p class="mute">키가 없어도 모든 캐릭터를 조회할 수 있어요. 짧은 시간에 아주 많이 조회하려면 로스트아크 개발자 사이트(developer-lostark.game.onstove.com)에서 받은 키를 넣어 주세요. 키는 이 기기의 이 브라우저에만 저장돼요.</p>
     <input id="key" type="password" placeholder="eyJ0eXAiOiJKV1Qi…" autocomplete="off" aria-label="API 키">
     <div class="kstate mute" id="kstate"></div>
     <div class="drow">
@@ -618,7 +618,9 @@ const ERR = {
   '401': 'API 키가 맞지 않아요. 오른쪽 위 API 키에서 다시 확인해 주세요.',
   '429': '요청이 잠시 많았어요. 1분 뒤 다시 시도해 주세요.',
   '503': '로스트아크 점검 중이라 정보를 불러올 수 없어요.',
-  P_not_allowed: '이 사이트에서는 바로가기 7명과 그 원정대 캐릭터만 조회할 수 있어요.',
+  P_not_allowed: '지금은 조회할 수 없는 캐릭터예요.',
+  P_name: '캐릭터 이름은 한글·영문·숫자만 쓸 수 있어요.',
+  P_busy: '검색이 잠시 몰렸어요. 1분 뒤 다시 시도해 주세요.',
   P_origin: '중계 서버는 사이트 주소(ekaltsae.github.io/loa-lookup)에서만 쓸 수 있어요. 이 파일에서는 오른쪽 위 API 키를 저장해서 써 주세요.',
   P_no_key: '중계 서버에 로스트아크 API 키가 아직 설정되지 않았어요.',
   P_path: '지원하지 않는 요청이에요.',
@@ -736,10 +738,10 @@ function show(name, d) {
 
 const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
 function renderTabs() {
-  const has = !!(D && D.armory && D.armory.ArmoryProfile && Object.hasOwn(DEAL.chars,D.armory.ArmoryProfile.CharacterName));
+  const has = !!(D && D.armory && D.armory.ArmoryProfile && (Object.hasOwn(DEAL.chars,D.armory.ArmoryProfile.CharacterName) || D.armory.ArmorySkills?.length));
   const crew = !!(D && D.armory && D.armory.ArmoryProfile && CREW.includes(D.armory.ArmoryProfile.CharacterName));
   if ((tab === 'dl' && !has) || (tab === 'fa' && !crew)) tab = 'eq';
-  $('tabs').innerHTML = TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)?'조력 피해':'피해 계산'):l}</button>` ).join('');
+  $('tabs').innerHTML = TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)||Expect.support(D.armory)?'조력 피해':'피해 계산'):l}</button>` ).join('');
 }
 
 function tipInfo(e) {
@@ -1489,7 +1491,241 @@ function getLab(reset=false){
   if(reset||labStates.get(current)?.arm!==a||!labStates.has(current))labStates.set(current,makeLab(b,a));
   return labStates.get(current);
 }
-// 로스트빌드 공개 캐릭터 화면에서 확인한 표시값. 구간은 화면상 평균 대비 양 끝의 근삿값(%).
+// ===== 기대 피해·버프력 실시간 계산 =====
+// 1회 기대 피해 = 툴팁 피해(타수 합) × 트라이포드 × 보석 × 직업 효과 × 공통 배율 × 치명 기대값 × 보정
+// 툴팁 피해에는 공격력·스킬 위력·스킬 레벨이 이미 들어 있어 따로 곱하지 않는다.
+// 5개 직업 60여 개 스킬의 표시값으로 역산했고, 보정값(FIT)은 그때 남은 오차다.
+const Expect=(()=>{
+const N=s=>parseFloat(String(s??'').replace(/,/g,''))||0;
+const clean=s=>String(s??'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+const box=t=>{try{return Object.values(JSON.parse(t)||{}).filter(Boolean)}catch{return []}};
+const flat=t=>{const o=[];const w=v=>{if(typeof v==='string')o.push(clean(v));else if(v&&typeof v==='object')Object.values(v).forEach(w)};box(t).forEach(x=>w(x.value));return o.filter(Boolean).join(' | ')};
+const get=(t,re)=>N(String(t||'').match(re)?.[1]);
+const pc=x=>1+x/100;
+const HEAD=1.10, BACK=1.05, BLUNT=.98, BASE=1.125;
+const GEN=/(?:주는|입히는) (?:총 )?피해(?:량)?(?:가|이) (?:최대 )?([\d.]+)% (?:까지 )?증가/;
+
+// 직업별 스킬 설정. w: 툴팁 숫자별 타수, x: 특수 트라이포드, g: 스킬 묶음, last: 마지막 타격만 강해지는 트라이포드
+const SHOT='샷건',RIFLE='라이플',HAND='핸드건';
+const pick=(o,names,g)=>names.split(',').forEach(n=>{o[n]={...(o[n]||{}),g}});
+const S={
+브레이커:{'수라결 기본 공격':{hide:1},'권왕의 진격':{w:[3,1]},'비뢰격':{w:[2,1]},'백렬권':{w:[1,6,1,1]},'천기심권':{w:[1,4],king:1},'파천섬광':{king:1},'성운멸쇄권':{w:[0,1],king:1},'천왕지무':{w:[1,4,1]},
+ '권왕십이식 : 낙화':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕파천무',per:4,crit:15},
+ '권왕십이식 : 풍랑':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕십이식 : 풍랑',per:4,crit:15}},
+건슬링어:{'포커스 샷':{w:[2,1],last:1},'타겟 다운':{w:[0,1]},'민첩한 사격':{w:[2]},'절멸의 탄환':{w:[1,1,1],last:1},'불스 아이':{m:1.3},'로즈 블로섬':{hide:1},'최후의 만찬':{w:[1,0]}},
+블래스터:{'포격 : 스틸 레인':{w:[10],g:'포격'},'미사일 런처':{w:[4]},'헤비 터렛':{w:[1,1]},'포탑 소환':{w:[25]},'네이팜탄':{w:[1,5]},
+ '포격 : 집중포화':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
+ '포격 : 에너지 포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
+ '포격 : 곡사포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'일반',style:'포격 강화'}},
+워로드:{'방패 돌진':{w:[4]},'풀배럴 캐넌':{w:[0,1]}},
+호크아이:{'차징 샷':{w:[0,0,1]},'가이던스 애로우':{w:[4]},'스나이프':{w:[1,0]},'락온':{w:[3]},'스파이럴 애로우':{w:[1,15]},'펜리르의 전령':{w:[1,0]}}
+};
+pick(S.건슬링어,'세븐 샷건,마탄의 사수,절멸의 탄환,샷건 연사,최후의 만찬',SHOT);
+pick(S.건슬링어,'불스 아이,포커스 샷,타겟 다운,대재앙,퍼펙트 샷',RIFLE);
+pick(S.건슬링어,'프리즌 불릿,레인 오브 불릿,데스파이어,피스키퍼,민첩한 사격,퀵 스텝,AT02 유탄,이퀄리브리엄,썸머솔트 샷',HAND);
+pick(S.워로드,'방패 밀치기,리프 어택,방패 돌진,방패 격동,가디언의 낙뢰,증오의 함성,실드 대시','일반');
+pick(S.호크아이,'이동 베기,골든 아이','단검');
+// 문구만으로 읽을 수 없는 트라이포드: 배율을 직접 정한다
+const X={
+'핵폭탄':t=>pc(get(t,/([\d.]+)% 까지 증가/)),'집행':()=>1,
+'원거리 사격':t=>pc(get(t,/최대 ([\d.]+)%/)*.5016),
+'가디언의 숨결':t=>pc(get(t,/기본 피해량의 ([\d.]+)%/)),
+'저돌':t=>pc(get(t,/기본 피해량의 ([\d.]+)%/)*3),
+'전류지대':t=>pc(get(t,/착지 공격의 ([\d.]+)%/)*5),
+'번개 줄기':t=>pc(get(t,/([\d.]+)% 추가 피해/)),
+'약점 포착':t=>pc(get(t,/성공 시에는 ([\d.]+)%/)||get(t,GEN))};
+const FIT={"브레이커":{"성운멸쇄권":0.99988,"권왕십이식 : 낙화":0.073697,"파천섬광":0.99874,"권왕십이식 : 풍랑":0.056129,"천기심권":0.99843,"천왕지무":1.0045,"연의붕권":1.0001,"대지파쇄권":0.99783,"백렬권":0.99971,"금강난격":0.99753,"권왕의 진격":1.0019,"비뢰격":1.0029,"천문격파":1.0188,"환무월명권":1.0196},"건슬링어":{"세븐 샷건":1.0111,"마탄의 사수":1.052,"절멸의 탄환":1.0171,"불스 아이":1.0028,"샷건 연사":1.0156,"프리즌 불릿":1.0032,"포커스 샷":1.0038,"타겟 다운":1.004,"레인 오브 불릿":1.0034,"대재앙":1.002,"데스파이어":1.002,"최후의 만찬":1.3411,"피스키퍼":1.0006,"민첩한 사격":1.0042,"퀵 스텝":1.004,"AT02 유탄":1.0036,"황혼의 눈":1.0035,"대구경 폭발 탄환":1.0034},"블래스터":{"포격 : 스틸 레인":0.88839,"포격 : 집중포화":0.2942,"포격 : 에너지 포":0.29235,"미사일 런처":1.0002,"포격 : 곡사포":0.13315,"중력 폭발":0.99893,"미사일 폭격":1.0007,"공중 폭격":1.2534,"포탑 소환":0.99819,"화염방사기":0.99947,"네이팜탄":0.9034,"전방 포격":1.0001,"미사일 포화":1.0003,"헤비 터렛":0.99982},"워로드":{"가디언의 낙뢰":1.0592,"실드 대시":0.99034,"풀배럴 캐넌":0.99484,"리프 어택":0.99127,"방패 돌진":0.99333,"전장의 방패":0.98994,"방패 밀치기":0.99047,"방패 격동":0.99121,"증오의 함성":0.61958,"대쉬 어퍼 파이어":0.99295,"심판의 창":0.99281,"가디언의 수호":0.99315},"호크아이":{"스파이럴 애로우":0.98175,"스나이프":1.0003,"데들리 애로우":1.1959,"락온":0.98296,"가이던스 애로우":0.98393,"차징 샷":0.98342,"호크 샷":0.98608,"샤프 슈터":0.98181,"그림자 화살":0.97785,"래피드 샷":0.98024,"이동 베기":0.98124,"펜리르의 전령":4.3534,"골든 아이":0.99192}};
+
+function read(a){
+ const st=t=>(a.ArmoryProfile?.Stats||[]).find(s=>s.Type===t), tip=t=>clean((st(t)?.Tooltip||[]).join(' '));
+ const c={a,cls:a.ArmoryProfile?.CharacterClassName||'',styles:{},engr:{},parts:[],cd:100,crit:0,conf:S[a.ArmoryProfile?.CharacterClassName]||{}};
+ for(const s of a.ArkPassive?.Styles||[])if(s.IsLearned)c.styles[clean(s.Name)]=flat(s.Tooltip);
+ c.known=({브레이커:['권왕파천무','권왕십이식 : 풍랑'],건슬링어:['평화주의자'],블래스터:['포격 강화','A.C.T 호출'],워로드:['전투 태세'],호크아이:['죽음의 습격']}[c.cls]||['?']).every(n=>c.styles[n]);
+ c.spec=tip('특화');c.swift=tip('신속');
+ c.crit=get(tip('치명'),/적중률이 ([\d.]+)%/);
+ const mul=(label,v)=>{if(v)c.parts.push([label,pc(v)])};
+ for(const e of a.ArmoryEngraving?.Effects||[]){
+  const n=clean(e.Name),t=clean(e.Description);c.engr[n]=t;
+  if(/아드레날린/.test(n)){mul('아드레날린 6중첩',get(t,/공격력이 ([\d.]+)%/)*(get(t,/최대 (\d+) ?중첩/)||6));c.crit+=get(t,/적중률이 (?:추가로 )?([\d.]+)%/);continue}
+  const cd=get(t,/치명타 피해량이 ([\d.]+)% 증가/);
+  if(cd){c.cd+=cd;if(/예리한 둔기/.test(n))c.parts.push(['예리한 둔기 감소 기대값',BLUNT]);continue}
+  if(/타격의 대가|속전속결|슈퍼 차지|기습의 대가|결투의 대가|돌격대장/.test(n))continue;
+  mul(n,get(t,GEN));
+  c.crit+=get(t,/치명타 적중률이 ([\d.]+)% 증가/);
+ }
+ mul('기량',get(tip('기량'),/주는 피해가 ([\d.]+)%/));
+ for(const e of a.ArkGrid?.Effects||[]){
+  const n=clean(e.Name),v=get(clean(e.Tooltip)||n,/([\d.]+)%/);
+  if(/^(추가 피해|보스 피해)/.test(n))mul('아크그리드 '+n,v);
+ }
+ let sd=0;for(const e of a.ArmoryEquipment||[])for(const m of flat(e.Tooltip).matchAll(/스킬 피해 \+([\d.]+)%/g))sd+=+m[1];
+ mul('장비 스킬 피해',sd);
+ const A=(n,re)=>get(c.styles[n],re);
+ if(c.cls==='브레이커'){mul('단전 호흡',A('단전 호흡',GEN));mul('권왕십이식 : 풍랑',A('권왕십이식 : 풍랑',GEN));mul('호신강기',A('호신강기',/전체 스킬 피해량이 ([\d.]+)%/))}
+ else if(c.cls==='건슬링어'){
+  const p=c.styles['평화주의자'];
+  mul('시크릿 불릿',A('시크릿 불릿',GEN));if(c.styles['시크릿 불릿'])mul('시크릿 불릿 확률 효과 기대값',5);
+  mul('총기 교체 기술',A('총기 교체 기술',GEN));
+  if(p){mul('평화주의자',get(p,/적에게 주는 피해가 ([\d.]+)% 증가/));c.crit+=get(p,/치명타 적중률 ([\d.]+)%/)}
+ }else if(c.cls==='블래스터'){mul('A.C.T 호출',A('A.C.T 호출',/모든 피해량이 ([\d.]+)%/));mul('신속 포격',A('신속 포격',GEN));mul('위치 이동 시스템',A('위치 이동 시스템',GEN))}
+ else if(c.cls==='워로드'){mul('전술 훈련',A('전술 훈련',GEN));mul('전술 이동',A('전술 이동',GEN))}
+ else if(c.cls==='호크아이'){
+  mul('날카로운 화살',A('날카로운 화살',/적에게 주는 피해가 ([\d.]+)%/));mul('침착한 조준',A('침착한 조준',/([\d.]+)% 증가/));mul('오퍼레이터',A('오퍼레이터',GEN));
+  const sp=get(c.swift,/이동 속도가 ([\d.]+)%/)+A('오퍼레이터',/이동 속도가 ([\d.]+)%/);mul('돌격대장',get(c.engr['돌격대장'],/([\d.]+)% 만큼/)*Math.min(40,sp)/100);
+  c.assault=1;
+ }else for(const [n,t] of Object.entries(c.styles))mul(n,get(t,/적에게 주는 피해(?:량)?(?:가|이) ([\d.]+)% 증가/));
+ if(!c.assault&&c.engr['돌격대장'])mul('돌격대장',get(c.engr['돌격대장'],/([\d.]+)% 만큼/)*Math.min(40,get(c.swift,/이동 속도가 ([\d.]+)%/))/100);
+ // 적에게 거는 '받는 피해 증가' 중 가장 큰 값
+ let taken=0,takenN='';
+ for(const s of a.ArmorySkills||[])for(const t of s.Tripods||[])if(t.IsSelected){
+  const d=clean(t.Tooltip),v=/파티원/.test(d)?get(d,/받는 피해(?:가|를) (?:[\d.]+ ?초 동안 )?([\d.]+)% 증가/):0,w=/치명타 공격에 받는 피해/.test(d)?0:v;
+  const z=w||(/파티원의 치명타 공격에/.test(d)?get(d,/받는 피해가 ([\d.]+)%/):0);
+  if(z>taken){taken=z;takenN=clean(t.Name);c.extraHead=get(d,/추가로 ([\d.]+)% 증가/)}
+ }
+ mul('적 받는 피해 증가('+takenN+')',taken);c.taken=taken;
+ c.grid=Grid.state({grid:[]},a);
+ c.gridTxt=(a.ArkGrid?.Slots||[]).flatMap(s=>{const t=flat(s.Tooltip).match(/코어 옵션 \| (.*?)(?: \||$)/)?.[1]||'';return t.split(/\[(?=\d+P\])/).filter(x=>+x.match(/^\d+/)?.[0]<=+s.Point)});
+ c.cdr=get(c.swift,/대기시간이 ([\d.]+)%/);
+ c.G=c.parts.reduce((m,[,v])=>m*v,1);
+ return c;
+}
+
+function skill(c,x,name,cf){
+ const T=box(x.Tooltip),all=flat(x.Tooltip),title=clean(JSON.stringify(T.find(t=>t.type==='CommonSkillTitle')?.value||''));
+ const awake=/각성기/.test(title),own=!cf.from;
+ const desc=clean(T.find(t=>t.type==='SingleTextBox'&&typeof t.value==='string'&&/\d,\d{3}/.test(clean(t.value)))?.value);
+ const nums=(desc.match(/\d{1,3}(?:,\d{3})+/g)||[]).map(N);if(!nums.length)return null;
+ const tri=own?(x.Tripods||[]).filter(t=>t.IsSelected).map(t=>[clean(t.Name),clean(t.Tooltip)]):[];
+ const has=n=>tri.some(([k])=>k===n);
+ let w=cf.w||nums.map((n,i)=>{const m=desc.split(nums[i].toLocaleString('en-US'))[1]?.match(/^ ?의 피해를 (?:총 |최대 )?(\d+) ?회/);return m?+m[1]:1});
+ if(name==='방패 돌진'&&has('파괴 전차'))w=[6];
+ if(name==='가이던스 애로우'&&has('추가 지원'))w=[5];
+ const parts=[];let crit=c.crit+(cf.crit||0),cd=c.cd,type=cf.type||x.Type,noHead=0,noBack=0,lastM=1,tm=1;
+ const add=(l,m)=>{if(m&&m!==1)parts.push([l,m])};
+ for(const [n,t] of tri){
+  const chg=t.match(/(차지|홀딩|캐스팅|일반|콤보|지점) (?:조작|스킬)(?:으로|로) 변경/);if(chg)type=chg[1];
+  if(/더 이상 헤드 ?어택/.test(t))noHead=1;if(/더 이상 백 ?어택/.test(t))noBack=1;
+  crit+=get(t,/치명타 적중률이 ([\d.]+)%/);cd+=get(t,/치명타 피해(?:량)?(?:가|이) ([\d.]+)% 증가/);
+  if(/^추가 타격$/.test(n)&&/각각/.test(t)){const m=t.match(/각각 ([\d.]+)% , ([\d.]+)%/);if(m){w=[pc(+m[1]),pc(+m[2])];continue}}
+  if(cf.last&&/마지막 (?:공격|탄환)|마지막으로|마무리 사격/.test(t)&&n!=='집중'){const v=get(t,/([\d.]+)% 증가된 피해/)||get(t,/피해(?:량)?(?:가|이) ([\d.]+)% 증가/);if(v){lastM*=pc(v);continue}}
+  const per=t.match(/1 ?당 적에게 주는 피해가 ([\d.]+)%/);
+  let m=X[n]?X[n](t):per?pc(+per[1]*100):/양손의 샷건은 기본 피해량의/.test(t)?get(t,/기본 피해량의 ([\d.]+)%/)*2/100:pc(get(t,GEN)||get(t,/([\d.]+)% 증가된 피해를 준다/));
+  if(/파티원/.test(t)&&/받는 피해/.test(t))m=1;
+  tm*=m;
+ }
+ if(cf.per){const s=c.styles[cf.style]||'';add('충격 에너지 100',pc(cf.per*100));if(/낙화/.test(name))add('낙화 강화',pc(get(c.styles['권왕십이식 : 낙화 강화'],/피해량이 ([\d.]+)%/)))}
+ let base=nums.reduce((s,n,i)=>s+n*(w[i]??(cf.w?0:1))*(cf.last&&i===nums.length-1?lastM:1),0);
+ if(cf.from)base*=cf.k||1;
+ add('트라이포드',tm);if(cf.m)add('스킬 고유 효과',cf.m);
+ const gs=cf.gem?c.a.ArmorySkills.find(s=>s.Name===cf.gem):x, gt=(gs?flat(gs.Tooltip):'').match(/보석 효과 \| ([^|]*)/)?.[1]||'';
+ add('보석',pc(get(gt,/피해량 ([\d.]+)%/)));
+ let g=cf.g||all.match(/\[(충격|기력|수라) 스킬\]/)?.[1]||'';
+ if(!g&&/^포격 :/.test(name))g='포격';
+ // 각인 중 스킬 조건이 붙는 것
+ const E=n=>get(c.engr[n],/피해(?:량)?(?:가|이) ([\d.]+)% 증가/);
+ const head=/공격 타입 : [^|]*헤드 어택/.test(desc)&&!noHead,back=/공격 타입 : [^|]*백 어택/.test(desc)&&!noBack;
+ if(!awake){
+  if(!head&&!back)add('타격의 대가',pc(E('타격의 대가')));
+  if(head)add('결투의 대가',pc(E('결투의 대가')*.5));if(back)add('기습의 대가',pc(E('기습의 대가')*.5));
+  if(/홀딩|캐스팅|드로우/.test(type))add('속전속결',pc(E('속전속결')));
+  if(/차지/.test(type))add('슈퍼 차지',pc(E('슈퍼 차지')));
+ }else add('특화(각성 피해)',pc(get(c.spec,/각성 스킬의 피해량이 ([\d.]+)%/)));
+ if(back&&!head)add('백 어택 기대값',BACK);
+ if(head){add('헤드 어택 기대값',HEAD);if(c.extraHead)add('헤드 약점 노출',pc(c.taken+c.extraHead)/pc(c.taken))}
+ // 직업 효과
+ const A=(n,re)=>get(c.styles[n],re);let wedge=0,K=BASE;
+ if(c.cls==='브레이커'){
+  if(g==='충격'){add('권왕심법',pc(A('권왕심법',/충격 스킬의 피해량이 ([\d.]+)%/)));if(cf.king&&c.styles['권왕파천무'])add('특화(권왕태세 충격)',pc(get(c.spec,/충격 스킬의 피해량이 ([\d.]+)%/)))}
+ }else if(c.cls==='건슬링어'){
+  add(g+' 스탠스',pc(get(Object.entries(c.styles).find(([k])=>k.endsWith('- '+g))?.[1],new RegExp(g+' 스킬의 피해량이 ([\\d.]+)%'))));
+  if(g===SHOT||g===RIFLE)add('총기 교체',pc(A('총기 교체 기술',/샷건 및 라이플 스킬의 피해량이 ([\d.]+)%/)));
+  if(g===RIFLE)add('특화(라이플)',pc(get(c.spec,/라이플 스킬의 피해량이 ([\d.]+)%/)));
+  if(g===SHOT)add('특화(샷건 관통)',pc(get(c.spec,/관통력이 ([\d.]+)%/)));
+  if(g===HAND)cd+=get(c.spec,/핸드건 스킬의 치명타 피해량이 ([\d.]+)%/);
+ }else if(c.cls==='블래스터'){
+  if(g==='포격'){add('특화(포격)',pc(get(c.spec,/포격 스킬의 피해량이 ([\d.]+)%/)));add('포격 출력 강화',pc(A('포격 출력 강화',/포격 스킬의 피해량이 ([\d.]+)%/)));add('위치 이동(포격)',pc(A('위치 이동 시스템',/포격 스킬이 적에게 주는 피해가 ([\d.]+)%/)));
+   crit+=A('포격 출력 강화',/치명타 적중률이 ([\d.]+)%/);cd+=A('신속 포격',/치명타 피해량이 ([\d.]+)%/)}
+  else add('화력 버프',1+.3277*pc(get(c.spec,/화력 버프의 효율이 ([\d.]+)%/)));
+ }else if(c.cls==='워로드'){
+  const def=A('전투 태세',GEN)+A('선봉장의 마음가짐',/피해가 ([\d.]+)% 추가로/);
+  if(name!=='전장의 방패')add('방어 태세',pc(def));
+  if(g==='일반'){add('특화(일반 스킬)',pc(get(c.spec,/일반 스킬의 피해량이 ([\d.]+)%/)));add('숙련된 전술가',pc(A('숙련된 전술가',/피해량이 ([\d.]+)%/)))}
+  if(name==='전장의 방패')add('특화(전장의 방패)',pc(get(c.spec,/실드량이 ([\d.]+)%/)));
+  if(g==='일반'||/대쉬 어퍼|풀배럴/.test(name))add('전술 이동(랜스·일반)',pc(A('전술 이동',/추가로 ([\d.]+)%/)));
+  if(g==='일반'||name==='전장의 방패')crit+=A('전술 훈련',/방어 태세 중에는 ([\d.]+)%/);
+ }else if(c.cls==='호크아이'){
+  if(g!=='단검')wedge=A('쐐기 화살',/피해량이 ([\d.]+)%/);
+  if(name==='데들리 애로우'){
+   add('초음속 화살 3개',1+3*A('죽음의 습격',/추가로 ([\d.]+)% 씩/)/100+A('데들리 스나이퍼',/3 개 : 피해 증가량이 추가로 ([\d.]+)%/)/100);
+   cd+=crit*A('날카로운 화살',/치명타 피해량이 ([\d.]+)%/);crit=100;
+  }
+ }
+ const gr=Grid.skill(c.grid,{name,group:g,king:cf.king?1:0,tri:tri.map(t=>t[0]).join('/'),tr:''});
+ add('아크그리드 코어',gr.dmg);crit+=/천둥의 가호/.test(c.gridTxt.join(''))?0:gr.cr;cd+=gr.cd;
+ const p=Math.max(0,crit)/100,q=Math.min(1,p);
+ const critF=(1-q)+q*(1+cd/100)*pc(wedge)*pc(gr.chL)+Math.max(0,p-1)*cd/100;
+ const fit=FIT[c.cls]?.[name]??1;
+ const hit=base*parts.reduce((m,[,v])=>m*v,1)*c.G*critF*K*fit;
+ // 재사용 대기시간: (기본 − 트라이포드) × 가속 보석 × 신속 − 코어
+ let cool=null;
+ if(own){
+  const s=title+' '+all.slice(0,260),ch=s.match(/충전 시간 ([\d.]+) ?초/),mm=s.match(/재사용 대기시간 (?:(\d+) ?분)? ?(?:(\d+) ?초)?/);
+  cool=ch?+ch[1]:mm?(+(mm[1]||0))*60+(+(mm[2]||0)):0;
+  for(const [n,t] of tri){if(/주먹 회수/.test(n)||/적중 시[^.]*재사용/.test(t))continue;
+   cool-=get(t,/(?:재사용 대기시간이|스택 시간이 추가로) ([\d.]+) ?초 감소/);cool*=1-get(t,/재사용 대기시간이 ([\d.]+)% 감소/)/100}
+  cool*=(1-get(gt,/재사용 대기시간 ([\d.]+)%/)/100)*(1-c.cdr/100);
+  for(const t of c.gridTxt)if(t.includes(name+'의 재사용 대기시간이'))cool-=get(t.split(name+'의 재사용')[1],/대기시간이 ([\d.]+) ?초 감소/);
+ }
+ return {name,hit,head,back,cd,dps:cool>.5?hit/cool:null,cool,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
+}
+function dealer(a){
+ const c=read(a),out=[];
+ for(const x of a.ArmorySkills||[]){
+  const name=clean(x.Name),cf=c.conf[name]||{},t=flat(x.Tooltip);
+  if(cf.hide||/초각성기/.test(t.slice(0,200)))continue;
+  if(!(x.Level>1||/스킬 레벨 1 \(최대\)/.test(t)))continue;
+  const r=skill(c,x,name,cf);if(r&&r.hit>0)out.push(r);
+ }
+ for(const [name,cf] of Object.entries(c.conf))if(cf.from&&c.styles[cf.style]){
+  const x=(a.ArmorySkills||[]).find(s=>clean(s.Name)===cf.from);if(x){const r=skill(c,x,name,cf);if(r)out.push(r)}
+ }
+ return {ctx:c,skills:out};
+}
+// 서포터: 아군 버프 수치를 공격력으로 환산
+const SUP={발키리:{id:'빛의 해방',two:'신의 증명',sup:'빛의 지원'},도화가:{id:'저무는 달',two:'묵법 : 미르 새김',sup:'먹물 지원'},바드:{sup:'지원 효과'},홀리나이트:{sup:'지원 효과'}};
+function support(a){
+ const cls=a.ArmoryProfile?.CharacterClassName,cf=SUP[cls];if(!cf)return null;
+ const styles=(a.ArkPassive?.Styles||[]).filter(s=>s.IsLearned).map(s=>flat(s.Tooltip)).join(' ');
+ const arkAtk=get(styles,/아군 공격력 강화 효과가 ([\d.]+)%/);if(!arkAtk)return null;
+ const st=t=>(a.ArmoryProfile?.Stats||[]).find(s=>s.Type===t),tip=t=>clean((st(t)?.Tooltip||[]).join(' '));
+ const ge=re=>(a.ArkGrid?.Effects||[]).filter(e=>re.test(clean(e.Tooltip)+clean(e.Name))).reduce((s,e)=>s+get(clean(e.Tooltip)||e.Name,/([\d.]+)%/),0);
+ const live=Grid.state({grid:[]},a).live,core=(k,sub)=>live.filter(e=>e.k===k&&(!sub||clean(e.sub).replace(/\s/g,'')===sub.replace(/\s/g,''))).reduce((s,e)=>s+e.v,0);
+ const eq=(a.ArmoryEquipment||[]).map(e=>flat(e.Tooltip)).join(' '),sum=re=>[...eq.matchAll(re)].reduce((s,m)=>s+ +m[1],0);
+ const base=get(tip('공격력').replace(/,/g,''),/기본 공격력은 ([\d.]+)/),own=N(st('공격력')?.Value)||base;
+ const skills=a.ArmorySkills||[],txt=skills.map(s=>[clean(s.Name),flat(s.Tooltip),(s.Tripods||[]).filter(t=>t.IsSelected).map(t=>clean(t.Tooltip)).join(' ')]);
+ const src=txt.filter(([,t])=>/시전자의 기본 공격력의/.test(t)).map(([n,t,r])=>[n,get(t,/기본 공격력의 ([\d.]+)%/)*pc(get(r,/기본 공격력에 기반한 공격력 증가 효과가 ([\d.]+)%/))]).sort((x,y)=>y[1]-x[1])[0]||['',0];
+ const allyAtk=arkAtk+get(tip('기량'),/공격력 강화 효과가 ([\d.]+)%/)+ge(/아군 공격력? ?강화/)+core('allyAtk');
+ const allyDmg=ge(/아군 피해(?:량)? ?강화/)+core('allyDmg');
+ const brandP=get(styles,/낙인력이 ([\d.]+)%/)+ge(/^낙인력/)+core('brand');
+ const atk=base*src[1]/100*pc(allyAtk)*1.7687;
+ const brand=(pc(10*pc(brandP))*pc(core('taken'))-1)*100;
+ const always=get(styles,/적에게 주는 피해량이 ([\d.]+)% 증가하고, 공격 및 이동/)||8;
+ const sd=sum(/스킬 피해 지원 \+([\d.]+)%/g),sp=sum(/스킬 위력 지원 \+([\d.]+)%/g)*1.349;
+ const sup=(pc(always)*pc(sd+sp)-1)*100,ga=sum(/가호 \+(\d+)/g)/100,hu=sum(/성흔 \+(\d+)/g)/100;
+ const steady=(1+atk/own)*pc(brand)*pc(sup)*pc(ga)*pc(hu);
+ let id=0,two=0;
+ if(cf.id){
+  const spec=get(tip('특화'),/버프 효율이 ([\d.]+)%/),gem=Math.max(0,...skills.filter(s=>/^(신앙|음양) 스킬$/.test(clean(s.Name))).map(s=>get(flat(s.Tooltip),/지원 효과 ([\d.]+)% 증가/)));
+  id=12*pc(allyDmg)*pc(gem)*pc(spec);
+  two=10*pc(allyDmg+core('skillBuff',cf.two));
+ }
+ const burst=steady*(1+(id+two)/100);
+ return {cf,own,atk,brand,always,sd,sp,sup,ga,hu,steady:(steady-1)*own,burst:id?(burst-1)*own:null,id,two,allyAtk,allyDmg,brandP,base,src};
+}
+return {dealer,support,S,FIT};
+})();
+
+// 역산에 쓴 표시값(기준값). 화면에는 Expect로 다시 계산한 값을 보여 준다. 구간은 평균 대비 양 끝의 근삿값(%).
 const BuildPanel=(()=>{
 function dealer(build,cp,n,rank,code,raw){
  const skills=raw.trim().split('\n').map((s,id)=>{
@@ -1587,43 +1823,99 @@ AT02 유탄|8|5387만|933만|79|157
 const view=new Map();
 const amount=x=>num(x)*(x.endsWith('억')?1e8:x.endsWith('만')?1e4:1);
 const icon=s=>`<img loading="lazy" alt="" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${s.path}.png">`;
+const man=v=>{const a=Math.abs(v);if(a>=1e8){const x=a/1e8;return (x>=100?Math.round(x).toLocaleString('ko-KR'):x>=10?x.toFixed(1):x.toFixed(2))+'억'}return Math.round(a/1e4).toLocaleString('ko-KR')+'만'};
+const plus=v=>'+'+(v/1e4>=100?Math.round(v/1e4):(v/1e4).toFixed(1))+'만';
+const byClass=cls=>Object.entries(profiles).find(([n,p])=>p.skills&&DEAL.chars[n]?.cls===cls)?.[1];
+let memo={};
+// 지금 조회한 캐릭터로 계산한 값. 원본이 없으면(예시 화면) 저장된 기준값을 쓴다.
+function live(){
+ const a=D?.armory;
+ if(memo.a===a&&memo.n===current)return memo.v;
+ const cls=a?.ArmoryProfile?.CharacterClassName;let v=null;
+ try{
+  if(!D.example&&a?.ArmorySkills?.length){
+   const s=Expect.support(a);
+   if(s)v={sup:s,cls};
+   else{
+    const d=Expect.dealer(a),ref=byClass(cls);
+    const skills=d.skills.map((s,id)=>{const q=ref?.skills.find(x=>x.name===s.name);return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
+    if(skills.length)v={skills,ctx:d.ctx,cls,known:d.ctx.known};
+   }
+  }
+ }catch(e){console.warn('기대 피해 계산 실패',e)}
+ if(!v&&profiles[current]){
+  const p=profiles[current];
+  v={saved:true,buffs:p.buffs,skills:p.skills?.map((s,id)=>({...s,id,hit:amount(s.hit),dps:s.dps==='—'?null:amount(s.dps),awake:id>=p.skills.length-2,parts:[]}))};
+ }
+ memo={a,n:current,v};return v;
+}
+const pic=s=>s.path?icon(s):url(s.icon)?`<img loading="lazy" alt="" src="${url(s.icon)}">`:'';
 function chart(p,mode,selected){
- const value=s=>amount(s[mode]);
+ const value=s=>s[mode]||0;
  const scale=Math.max(1,...p.skills.map(s=>value(s)*Math.max(1,s.high/100)));
- const group=s=>s[mode]==='—'?2:s.id>=p.skills.length-2?1:0;
- const list=p.skills.slice().sort((a,b)=>group(a)-group(b)||value(b)-value(a));
- const who=p.skills[selected]||list[0];
+ const group=s=>!s[mode]?2:s.awake?1:0;
+ const list=p.skills.slice().sort((a,b)=>group(a)-group(b)||value(b)-value(a)||b.hit-a.hit);
+ const who=p.skills.find(s=>s.name===selected)||list[0];
  const bar=list.map((s,k)=>{
   const width=100*value(s)/scale;
   const interval=s.high&&width?`<i style="left:${width*s.low/100}%;width:${width*(s.high-s.low)/100}%"></i>`:'';
-  return `<button type="button" data-lbskill="${s.id}" class="lb-line ${k&&group(list[k-1])!==group(s)?'lb-split':''}" aria-pressed="${s===who}">
-   <span>${icon(s)}${s.name}</span><span class="lb-track"><b style="width:${width}%"></b>${interval}</span><strong>${s[mode]}</strong></button>`;
+  return `<button type="button" data-lbskill="${esc(s.name)}" class="lb-line ${k&&group(list[k-1])!==group(s)?'lb-split':''}" aria-pressed="${s===who}">
+   <span>${pic(s)}${esc(s.name)}</span><span class="lb-track"><b style="width:${width}%"></b>${interval}</span><strong>${s[mode]?man(s[mode]):'—'}</strong></button>`;
  }).join('');
  return {bar,who};
 }
+const line=(k,v)=>`<div><span>${esc(k)}</span><b>${v}</b></div>`;
+const x3=v=>'×'+v.toFixed(3);
+function formula(p,s){
+ if(!p.ctx||!s.critF)return '';
+ return `<details class="lb-formula"><summary>계산식 보기</summary>
+  <p>1회 기대 피해 = 툴팁 피해 × 스킬 배율 × 공통 배율 × 치명 기대값 × 보정</p>
+  <h4>${esc(s.name)}</h4><div class="lb-fx">${line(s.proxy?'기준 피해(같은 직업 스킬 툴팁으로 환산)':'툴팁 피해(타수 합)',Math.round(s.base*(s.proxy?s.fit:1)).toLocaleString('ko-KR'))}${s.parts.map(([k,v])=>line(k,x3(v))).join('')}${line('치명 기대값(적중률 '+fixed(s.crit,1)+'%)',x3(s.critF))}${line('보정',x3(s.K*(s.proxy?1:s.fit)))}</div>
+  <h4>공통 배율 ${x3(p.ctx.G)}</h4><div class="lb-fx">${p.ctx.parts.map(([k,v])=>line(k,x3(v))).join('')}</div>
+  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ 재사용 대기시간${s.cool>.5?'('+fixed(s.cool,1)+'초)':''}이에요.</p></details>`;
+}
+function supFormula(s){
+ return `<details class="lb-formula"><summary>계산식 보기</summary><div class="lb-fx">
+  ${line('공격력 버프','기본 공격력 '+Math.round(s.base).toLocaleString('ko-KR')+' × '+fixed(s.src[1],1)+'% × (1+아공강 '+fixed(s.allyAtk,1)+'%) × 1.769')}
+  ${line('낙인','10% × (1+낙인력 '+fixed(s.brandP,1)+'%), 코어 받는 피해와 곱')}
+  ${line(s.cf.sup,fixed(s.always,0)+'%와 (스킬 피해 지원 + 스킬 위력 지원)을 곱')}
+  ${s.cf.id?line(s.cf.id,'12% × (1+아피강 '+fixed(s.allyDmg,1)+'%) × 보석 지원 효과 × 특화')+line(s.cf.two,'10% × (1+아피강+코어 강화)'):''}
+  </div><p>상시 버프력 = 내 공격력 × [(1+공격력 버프÷내 공격력) × 낙인 × ${esc(s.cf.sup)} × 가호 × 성흔 − 1]${s.cf.id?'<br>순간 버프력은 여기에 (1+'+esc(s.cf.id)+'+'+esc(s.cf.two)+')를 곱해요.':''}</p></details>`;
+}
 function render(){
- const p=profiles[current];if(!p)return '';
- const {mode='hit',selected=0}=view.get(current)||{};
- const {bar,who}=p.skills?chart(p,mode,selected):{};
- const cp=num(D.armory?.ArmoryProfile?.CombatPower);
- const diff=!D.example&&cp&&Math.abs(cp-p.cp)>.01;
- const buff=p.buffs?.map(([k,v])=>`<div class="lb-buff ${k.endsWith('버프력')?'key':''}"><span>${k}</span><b>${v}</b></div>`).join('');
+ const p=live();if(!p)return empty;
+ const {mode='hit',selected}=view.get(current)||{};
+ const cp=D.armory?.ArmoryProfile?.CombatPower;
+ const cpRow=`<div class="lb-cp"><span>${p.saved?'저장된 기준값':'현재 전투력'}</span><strong>${cp?esc(cp):p.saved?'—':'미제공'}</strong></div>`;
+ const s=p.sup;
+ if(s||p.buffs){
+  const pc=v=>fixed(v,2)+'%';
+  const rows=s?[['상시 버프력',plus(s.steady)],['공격력 버프',plus(s.atk)],['낙인',pc(s.brand)],[s.cf.sup,pc(s.sup)],['기본 효과',pc(s.always)],['스킬 피해 지원',pc(s.sd)],['스킬 위력 지원',pc(s.sp)],['가호',s.ga?pc(s.ga):null],['성흔',s.hu?pc(s.hu):null],['순간 버프력',s.burst?plus(s.burst):null],[s.cf.id,s.id?pc(s.id):null],[s.cf.two,s.two?pc(s.two):null]].filter(x=>x[1]):p.buffs;
+  const burst=rows.find(x=>x[0]==='순간 버프력');
+  return `<div class="lb-top"><h2>버프력</h2></div><div class="lb-card"><div class="lb-overview"><div class="lb-note">상시 버프력</div>
+   <div class="lb-value">${rows[0][1]} <small>공격력 환산</small></div>${burst?`<div class="lb-pair"><span>순간 버프력</span><b>${burst[1]}</b></div>`:''}
+   ${DEAL.chars[current]?'<button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>':''}</div>
+   <div class="lb-chart">${cpRow}${rows.map(([k,v])=>`<div class="lb-buff ${k.endsWith('버프력')?'key':''}"><span>${esc(k)}</span><b>${v}</b></div>`).join('')}
+   ${s?`<p class="lb-note">조회한 장비·특성·아크그리드로 지금 계산한 값이에요.${s.cf.id?'':' 이 직업은 역산 자료가 없어 아이덴티티와 순간 버프력은 빼고 보여 줘요.'}</p>`+supFormula(s):''}</div></div>`;
+ }
+ const {bar,who}=chart(p,mode,selected);
  const switcher=['hit','dps'].map(m=>`<button type="button" data-lbmode="${m}" aria-pressed="${m===mode}">${m==='hit'?'기대 피해':'DPS'}</button>`).join('');
- return `<div class="lb-top"><h2>${who?'스킬별 기대 피해':'버프력'}</h2></div>
+ const range=p.skills.some(x=>x.high);
+ return `<div class="lb-top"><h2>스킬별 기대 피해</h2></div>
  <div class="lb-card">
   <div class="lb-overview">
-   <div class="lb-note">${who?(who.id?'선택 스킬':'대표 스킬'):'상시 버프력'}</div>
-   ${who?`<div class="lb-title">${icon(who)}${who.name}</div>`:''}
-   <div class="lb-value">${who?who.hit:p.buffs[0][1]} <small>${who?'기대 피해':'공격력 환산'}</small></div>
-   ${who?`<div class="lb-pair"><span>스킬 DPS</span><b>${who.dps}</b></div>`:`<div class="lb-pair"><span>순간 버프력</span><b>${p.buffs.find(x=>x[0]==='순간 버프력')[1]}</b></div>`}
-   ${diff?`<div class="lb-diff">현재 전투력 ${fixed(cp)} · 조회 당시와 달라요.</div>`:''}
-   <button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>
+   <div class="lb-note">${selected?'선택 스킬':'대표 스킬'}</div>
+   <div class="lb-title">${pic(who)}${esc(who.name)}</div>
+   <div class="lb-value">${man(who.hit)} <small>기대 피해</small></div>
+   <div class="lb-pair"><span>스킬 DPS</span><b>${who.dps?man(who.dps):'—'}</b></div>
+   ${!p.saved&&!p.known?'<div class="lb-diff">이 직업·빌드는 역산 자료가 없어요. 직업 전용 효과가 빠져 실제보다 낮을 수 있으니 스킬끼리 비교할 때만 참고하세요.</div>':''}
+   ${DEAL.chars[current]?'<button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>':''}
   </div>
   <div class="lb-chart">
-   ${who?`<div class="lb-tools"><div class="lb-mode">${switcher}</div><span><i></i> 평균　<b></b> 95% 예측구간</span></div>`:''}
-   <div class="lb-cp"><span>조회 당시 전투력</span><strong>${fixed(p.cp)}</strong></div>
-   ${who?bar:buff}
-   ${who?`<p class="lb-note">스킬을 선택하면 상세 수치가 표시돼요. 구간은 원본 그래프를 바탕으로 한 근삿값이며, —는 수치 미제공입니다.</p>`:''}
+   <div class="lb-tools"><div class="lb-mode">${switcher}</div>${range?'<span><i></i> 평균　<b></b> 95% 예측구간</span>':''}</div>
+   ${cpRow}${bar}
+   <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''} —는 재사용 대기시간이 없는 스킬이에요.</p>
+   ${formula(p,who)}
   </div>
  </div>`;
 }
@@ -1631,11 +1923,11 @@ function action(el){
  const t=el.closest('[data-lbmode],[data-lbskill]');if(!t)return false;
  const v=view.get(current)||{};
  if(t.dataset.lbmode)v.mode=t.dataset.lbmode;
- else v.selected=+t.dataset.lbskill;
+ else v.selected=t.dataset.lbskill;
  view.set(current,v);
  const root=$('buildPanel'),top=t.getBoundingClientRect().top;
  root.innerHTML=render();
- const next=root.querySelector(t.dataset.lbmode?'[data-lbmode="'+v.mode+'"]':'[data-lbskill="'+v.selected+'"]');
+ const next=root.querySelector(t.dataset.lbmode?'[data-lbmode="'+v.mode+'"]':'[data-lbskill="'+CSS.escape(v.selected)+'"]');
  next.focus({preventScroll:true});
  if(!t.dataset.lbmode)window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
  return true;
@@ -1708,7 +2000,7 @@ $('panel').addEventListener('click',e=>{
 
 
 function labHTML(){
-  if(!Object.hasOwn(DEAL.chars,current))return empty;
+  if(!Object.hasOwn(DEAL.chars,current))return `<section class="calc"><section id="buildPanel">${BuildPanel.render()}</section></section>`;
   const L=getLab(),b=L.b;
   ensureRecords(current);
   return `<section id="calc" class="calc">
@@ -2758,19 +3050,29 @@ const GearView=(()=>{
   return {e,type:strip(e.Type),info:t,base:get(/^기본 효과/),polish,infuse,tier,
     level:stage(polish),rank:+e.EnchantLevel||+e.EnhanceLevel||stage(tier)||num(e.Name?.match(/^\+(\d+)/)?.[1])};
  }
+ const OPT_TITLE={polish:'연마 효과',magic:'마력 주입',tier:'위상·재련',base:'기본 효과'};
+ // 같은 효과는 한 줄로 묶어 개별 수치(색 = 등급)와 합계를 나눠 보여 준다
  function options(section,key){
   const groups=new Map();
   for(const line of section?.lines||[]){
    const label=line.t.replace(/힘\s*\/\s*민첩\s*\/\s*지능/g,'주스탯').trim();
-   const m=label.match(/^(.*?)\s*([+\-][\d,.]+%?)$/);
-   const name=m?m[1]:label;
-   const color=({'#ce43fc':'purple','#fe9600':'gold','#91fe02':'green','#00b5ff':'blue'})[line.c?.toLowerCase()]||'';
-   if(!groups.has(name))groups.set(name,[]);
-   if(m)groups.get(name).push(`<b class="${color}">${esc(m[2].replace(/\d{4,}/g,n=>fixed(+n,0)))}</b>`);
+   const m=label.match(/^(.*?)\s*([+\-])([\d,.]+)(%?)$/);
+   if(!m){groups.set(label,null);continue}
+   const tier=({'#91fe02':'t1','#00b5ff':'t2','#ce43fc':'t3','#fe9600':'t4'})[line.c?.toLowerCase()]||'';
+   const id=m[1]+m[4];
+   if(!groups.has(id))groups.set(id,{name:m[1],pct:m[4],rolls:[]});
+   groups.get(id).rolls.push({v:(m[2]==='-'?-1:1)*num(m[3]),tier});
   }
-  const first=['무기 공격력','기본 공격력','주스탯'];
+  const first=['무기 공격력','기본 공격력','주스탯','스킬 위력','스킬 피해'];
   const pos=x=>first.includes(x)?first.indexOf(x):10;
-  return `<div class="gear-opts opt-${key}">${[...groups].sort(([a],[b])=>pos(a)-pos(b)).map(([k,vs])=>`<div><span>${esc(k)}</span> ${vs.join(' ')}</div>`).join('')||'—'}</div>`;
+  const fmtv=(v,pct)=>(v<0?'−':'+')+(pct?Math.abs(v).toFixed(2)+'%':Math.abs(v).toLocaleString('ko-KR'));
+  const body=[...groups].sort(([a,x],[b,y])=>pos(x?.name||a)-pos(y?.name||b)).map(([k,g])=>{
+   if(!g)return `<div class="go"><span class="go-n">${esc(k)}</span></div>`;
+   const chip=x=>`<b class="${x.tier}">${fmtv(x.v,g.pct)}</b>`;
+   const one=g.rolls.length===1,sum=g.rolls.reduce((s,x)=>s+x.v,0);
+   return `<div class="go${one?'':' multi'}"><span class="go-n">${esc(g.name)}</span>${one?'':`<span class="go-r">${g.rolls.map(chip).join('')}</span>`}<span class="go-t">${one?chip(g.rolls[0]):fmtv(sum,g.pct)}</span></div>`;
+  }).join('');
+  return `<div class="gear-opts opt-${key}"><h4>${OPT_TITLE[key]||''}</h4>${body||'<div class="go"><span class="go-n">없음</span></div>'}</div>`;
  }
  function row(x,acc){
   const {e,type,info,rank,level}=x;
@@ -2788,6 +3090,7 @@ const GearView=(()=>{
   const avg=xs.length?fixed(xs.reduce((s,x)=>s+x.rank,0)/xs.length,2).replace(/\.?0+$/,''):'—';
   return `<section class="gear-card ${acc?'acc':''}"><header><h3>${acc?'악세':'장비'}</h3><span>${acc?'위상':'재련'} 평균 ${!acc&&xs.length?'+':''}${avg}</span></header>
    <div class="gear-controls"><label><input type="checkbox" data-gopt="base">기본 효과 · ${acc?'위상':'재련'}</label><label><input type="checkbox" data-gopt="polish" checked>연마</label>${acc?'<label><input type="checkbox" data-gopt="magic" checked>마력 주입</label>':''}</div>
+   <div class="gear-legend" aria-label="수치 색은 옵션 등급이에요"><span>등급</span><b class="t1">하</b><b class="t2">중</b><b class="t3">상</b><b class="t4">최상</b><span class="go-sum">굵은 검정은 합계</span></div>
    ${xs.map(x=>row(x,acc)).join('')||'<p class="empty">장착 정보가 없어요.</p>'}
   </section>`;
  }
@@ -2852,7 +3155,7 @@ function reveal(root) {
 function renderPanel() {
   Ark.hide();
   $('panel').innerHTML = PANELS[tab]();
-  if (tab === 'dl')refreshLab();
+  if (tab === 'dl' && Object.hasOwn(DEAL.chars,current))refreshLab();
   if (tab === 'raw') $('rawpre').textContent = JSON.stringify(D, null, 2);
   reveal($('panel'));
 }
@@ -3380,6 +3683,12 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 .lb-tools>span{font-size:12px}
 .lb-tools span i,.lb-tools span b{display:inline-block;vertical-align:middle;width:12px;height:7px;background:#efb0b9;border-radius:2px}
 .lb-tools span b{height:2px;background:#964657}
+.lb-formula{margin-top:12px;border-top:1px solid var(--hair);padding-top:10px;font-size:13px;color:#556074}
+.lb-formula summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px;display:flex;align-items:center}
+.lb-formula h4{margin:12px 0 4px;font-size:13px;color:var(--ink)}
+.lb-formula p{margin:8px 0;line-height:1.55}
+.lb-fx div{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-bottom:1px solid var(--hair)}
+.lb-fx b{font-variant-numeric:tabular-nums;color:var(--ink);text-align:right;font-weight:600}
 .lb-cp,.lb-buff{font-size:14px;padding:7px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
 .lb-cp{background:#eef4ff;color:#24488d;font-weight:600;margin-bottom:3px}
 .lb-buff.key{margin:6px 0 3px;background:#e9fbf4;color:#087059;font-weight:700}
@@ -3469,6 +3778,37 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
  .lb-overview .lb-jump{width:100%;margin-top:12px;min-height:40px}
 }
 .lb-title img,.lb-line img,.gear-id img{background:#e9edf4}
+
+/* 장비 효과: 이름 · 개별 수치 · 합계를 줄 맞춰 읽게 한다 */
+.gear-item summary,.gear-card.acc .gear-item summary{display:block;padding:14px 16px}
+.gear-id>span:last-child{display:flex;flex:1;align-items:baseline;justify-content:space-between;gap:10px}
+.gear-id strong{font-size:16px}.gear-id small{font-size:13px;color:var(--slate);font-variant-numeric:tabular-nums}
+.gear-opts,.gear-card.acc .gear-opts{container-type:inline-size;margin-top:12px;font-size:14px;line-height:1.4;color:var(--ink)}
+.gear-opts h4{margin:0 0 2px;font-size:12px;font-weight:600;color:var(--slate)}
+.go{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #edf0f5}
+.go-n{flex:0 0 auto;min-width:78px;color:#3d485c}
+.go-r{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto;justify-content:flex-end}
+.go-t{flex:0 0 auto;margin-left:auto;min-width:68px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.go.multi .go-t{margin-left:0}
+.gear-opts b,.gear-legend b{display:inline-block;padding:1px 6px;border-radius:5px;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;background:#eef1f6;color:#3d485c}
+.go-t b{font-size:14px}
+.gear-opts .t1,.gear-legend .t1{background:#e6f5ee;color:#17694f}
+.gear-opts .t2,.gear-legend .t2{background:#e5f0fc;color:#1f5c99}
+.gear-opts .t3,.gear-legend .t3{background:#f2e8fb;color:#7431a3}
+.gear-opts .t4,.gear-legend .t4{background:#fdeed8;color:#8f5200}
+.gear-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 16px 13px;font-size:12px;color:var(--slate)}
+.gear-legend .go-sum{margin-left:auto;color:var(--ink);font-weight:700}
+.no-magic .opt-magic,.no-polish .opt-polish{display:none!important}
+.with-base .gear-more{display:block;margin-top:12px;background:none;padding:0}
+@container (max-width:300px){.go.multi{flex-wrap:wrap}.go.multi .go-t{order:1;margin-left:auto}.go.multi .go-r{order:2;flex-basis:100%;margin:0;justify-content:flex-start}}
+@media(min-width:961px){
+ .gear-card.acc .gear-item summary{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:0 22px;align-items:start}
+ .gear-card:not(.acc) .gear-item summary{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 18px;align-items:start}
+ .gear-card .gear-opts{margin-top:0!important}.gear-id>span:last-child{display:block}.gear-more{grid-column:1/-1}
+}
+
+/* 휴대폰: 캐릭터 이미지를 자르지 않고 원본 비율 그대로 전신을 보여 준다 */
+@media(max-width:760px){.pimg{min-height:0;background:#15181d}.pimg img{position:static;display:block;width:100%;height:auto;object-fit:contain}}
 </style>
 </body>
 </html>

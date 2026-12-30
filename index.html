@@ -2106,17 +2106,21 @@ function faNear(name,known){
   let best=null,bd=1e9;for(const k of known){const d=editDist(x,nkey(k));if(d<bd){bd=d;best=k}}
   return best&&bd<=Math.max(1,Math.round([...x].length*.4))?best:name;
 }
+const FA_LABELS=['낙인 가동률','낙인 유효율','서포터 공격력 증가 가동률','서포터 공격력 증가 유효율','서포터 피해 증가 가동률 I','서포터 피해 증가 유효율 I','서포터 피해 증가 가동률 II','서포터 피해 증가 유효율 II','초당 조력 피해량','1분 조력 피해량','1분 초당 조력 피해량','파티 회복량','받은 피해량','피해 감소량','무력화','부위 파괴','카운터 성공 횟수','치명타 적중률','백어택 적중률','헤드어택 적중률','초당 피해량','1분 피해량','1분 초당 피해량','다중 치명타 적중률','공격 정보','최대 피해량'];
 function faFix(scans){
   const b=DEAL.chars[FA.who]||{}, known=new Set([...(D.armory?.ArmorySkills||[]).map(s=>s.Name),...(b.share||[]).map(l=>l.split(/ ×| — /)[0]),...Object.keys(Combat.table),'기본 공격','기타','신의 증명','빛의 해방','신념의 빛','브륀디아의 의식','브륀디아의 성역']);
   const fix=r=>r&&r.name?{...r,name:faNear(r.name,known)}:r;
   // 종합 화면: 표(스킬·조력)가 없고 지표가 있는 캡처. 표가 있는 화면의 지표는 표 칸을 잘못 읽은 것이라 버린다
-  const summary=x=>!(x.skills||[]).length&&!(x.assists||[]).length&&(x.metrics||[]).length;
-  const top=scans.filter(summary).length?scans.filter(summary):scans.filter(x=>x.page==='종합'&&x.duration_s>0);
+  // 지표는 종합 화면 한 장에서만: 표(스킬·조력)가 없고 가동률·유효율 지표가 가장 많은 캡처
+  const rate=x=>(x.metrics||[]).filter(m=>/가동률|유효율/.test(m.label)).length;
+  const cand=scans.filter(x=>!(x.skills||[]).length&&!(x.assists||[]).length&&(x.metrics||[]).length).sort((a,b)=>(b.duration_s>0)-(a.duration_s>0)||rate(b)-rate(a));
+  const top=cand.length?[cand[0]]:scans.filter(x=>x.page==='종합'&&x.duration_s>0).slice(0,1);
+  const fixLabel=m=>({...m,label:faNear(m.label,FA_LABELS)});
   const prev=(FA.records||[]).map(x=>x.content).filter(Boolean);
   return scans.map(x=>{
     let content=x.content||'';
     if(content&&prev.length){const near=prev.map(p=>[p,editDist(nkey(p),nkey(content))]).sort((a,b)=>a[1]-b[1])[0];if(near&&near[1]<=3)content=near[0]}
-    return {...x,content,skills:(x.skills||[]).map(fix),assists:(x.assists||[]).map(fix),metrics:top.length&&!top.includes(x)?[]:x.metrics||[]};
+    return {...x,content,skills:(x.skills||[]).map(fix),assists:(x.assists||[]).map(fix),metrics:top.length&&!top.includes(x)?[]:(x.metrics||[]).map(fixLabel)};
   });
 }
 // 여러 장의 읽기 결과를 하나로 합치기 (요약은 값이 있는 쪽, 스킬은 이름 기준으로 합침)

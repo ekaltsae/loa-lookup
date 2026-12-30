@@ -1610,7 +1610,7 @@ function render(){
  const diff=!D.example&&cp&&Math.abs(cp-p.cp)>.01;
  const buff=p.buffs?.map(([k,v])=>`<div class="lb-buff ${k.endsWith('버프력')?'key':''}"><span>${k}</span><b>${v}</b></div>`).join('');
  const switcher=['hit','dps'].map(m=>`<button type="button" data-lbmode="${m}" aria-pressed="${m===mode}">${m==='hit'?'기대 피해':'DPS'}</button>`).join('');
- return `<div class="lb-top"><h2>${who?'스킬별 기대 피해':'버프력'}</h2><a href="https://lostbuilds.com/#character=${encodeURIComponent(current)}" target="_blank" rel="noopener noreferrer">로스트빌드에서 최신 수치 보기 ↗</a></div>
+ return `<div class="lb-top"><h2>${who?'스킬별 기대 피해':'버프력'}</h2></div>
  <div class="lb-card">
   <div class="lb-overview">
    <div class="lb-note">${who?(who.id?'선택 스킬':'대표 스킬'):'상시 버프력'}</div>
@@ -3361,8 +3361,6 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 /* 조회 기준과 실전 기록을 분리한다. */
 .lb-top,.lb-pair,.lb-tools,.lb-buff,.lb-cp,.gear-card header,.learn-gate>summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .lb-top{flex-wrap:wrap;margin:20px 0 14px}
-.lb-top a{font-size:13px;color:var(--arc);text-decoration:none}
-.lb-top a:hover{text-decoration:underline}
 .lb-card,.gear-card,.gear-other,.learn-gate,.sim-inner{border:1px solid var(--hair);border-radius:var(--r);background:white;min-width:0}
 .lb-card{display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr);overflow:hidden;color:var(--ink)}
 .lb-overview{background:linear-gradient(150deg,#f8faff,#eff3fa);border-right:1px solid var(--hair);padding:clamp(18px,2.3vw,34px)}

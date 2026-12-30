@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로아 캐릭터 조회</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LOA lookup">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
+<link rel="icon" href="data:image/png;base64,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">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0f11);--soft:light-dark(#f5f6f8,#16181b);--line:light-dark(#e7e9ed,#25282d);--ink:light-dark(#111418,#eef0f3);--mute:light-dark(#6b7280,#9aa1ab);--acc:light-dark(#2f5bea,#7d9cff);--accs:light-dark(#eef2fe,#1b2340)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.mute{color:var(--mute)}.small{font-size:13px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.navin{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{font-weight:800;font-size:18px;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+.logo span{color:var(--acc);font-weight:600;margin-left:2px}
+.ghost{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 14px;min-height:40px;font-size:14px}
+.ghost:hover{background:var(--soft)}
+</style>
+<header class="nav">
+  <div class="wrap navin">
+    <a class="logo" href="#" id="home">LOA<span>lookup</span></a>
+    <button class="ghost" id="keyBtn" type="button">API 키</button>
+  </div>
+</header>
+
+<style>
+.hero{padding:88px 0 40px;text-align:center;transition:padding .25s}
+.hero h1{font-size:clamp(32px,5vw,48px);line-height:1.1;letter-spacing:-.035em;margin:0 0 14px;font-weight:800}
+.hero .sub{color:var(--mute);margin:0 auto 32px;max-width:520px}
+body.compact .hero{padding:28px 0 8px}
+body.compact .hero h1,body.compact .hero .sub{display:none}
+.search{display:flex;gap:8px;max-width:560px;margin:0 auto;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:0 8px 30px light-dark(rgba(17,20,24,.06),rgba(0,0,0,.3))}
+.search:focus-within{border-color:var(--acc)}
+.search input{flex:1;border:0;background:none;padding:10px 14px;font-size:17px;outline:none}
+.search button{border:0;background:var(--ink);color:var(--bg);border-radius:12px;padding:0 22px;min-height:48px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute);min-height:36px}
+.chip:hover{color:var(--ink);border-color:var(--ink)}
+.chip.fav{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent);background:var(--accs)}
+.status{text-align:center;color:var(--mute);min-height:24px;margin:12px auto 0}
+.status.err{color:light-dark(#c92a2a,#ff8787)}
+</style>
+<section class="hero">
+  <div class="wrap">
+    <h1>로스트아크 캐릭터 검색</h1>
+    <p class="sub">닉네임을 입력하면 장비, 각인, 아크패시브, 아크그리드, 원정대 정보를 바로 불러와요.</p>
+    <form class="search" id="sf">
+      <input id="q" placeholder="캐릭터 닉네임" autocomplete="off" aria-label="캐릭터 닉네임">
+      <button type="submit">검색</button>
+    </form>
+    <div class="chips" id="recent"></div>
+    <p class="status" id="status"></p>
+  </div>
+</section>
+
+<style>
+.profile{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:stretch;margin-top:12px}
+.pinfo{padding:12px 4px;display:flex;flex-direction:column;justify-content:center}
+.meta{color:var(--mute);margin:0 0 6px;font-size:15px}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.favb[aria-pressed=true]{color:var(--acc);border-color:var(--acc);background:var(--accs)}
+.pname{font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.035em;margin:0 0 28px;font-weight:800}
+.big{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.big div{padding:18px 0}.big div+div{border-left:1px solid var(--line);padding-left:24px}
+.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+.big strong{font-size:clamp(26px,3.4vw,34px);letter-spacing:-.02em;font-weight:700}
+.plist{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;margin:22px 0 0;font-size:15px}
+.plist dt{color:var(--mute)}.plist dd{margin:0}
+.pimg{background:var(--soft);border-radius:24px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;min-height:380px}
+.pimg img{width:100%;height:440px;object-fit:cover;object-position:center 15%}
+@media(max-width:760px){.profile{grid-template-columns:1fr}.pimg{min-height:300px;order:-1}.pimg img{height:340px}}
+</style>
+<main class="wrap" id="res" hidden>
+  <section class="profile">
+    <div class="pinfo">
+      <div class="ptop"><p class="meta" id="pMeta"></p><button class="ghost favb" type="button" id="fav" aria-pressed="false">☆ 즐겨찾기</button></div>
+      <h2 class="pname" id="pName"></h2>
+      <div class="big">
+        <div><span class="lbl">아이템 레벨</span><strong id="pIlvl"></strong></div>
+        <div><span class="lbl">전투력</span><strong id="pCp"></strong></div>
+      </div>
+      <dl class="plist" id="pList"></dl>
+    </div>
+    <div class="pimg"><img id="pImg" alt="캐릭터 모습"></div>
+  </section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border:1px solid var(--line);border-radius:18px;margin:28px 0 0;overflow:hidden}
+.stat{padding:16px 18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0}
+.stat b{display:block;font-size:20px;font-weight:700;letter-spacing:-.01em;margin-top:2px}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin:40px 0 0;border-bottom:1px solid var(--line);position:sticky;top:60px;background:var(--bg);z-index:4}
+.tab{flex:none;border:0;background:none;padding:14px 14px 12px;min-height:44px;color:var(--mute);font-weight:600;font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+.panel{padding:28px 0 80px}
+</style>
+  <section class="stats" id="stats"></section>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <section class="panel" id="panel"></section>
+</main>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+.item{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px}
+.item img{width:48px;height:48px;border-radius:12px;background:var(--soft);flex:none;object-fit:cover}
+.item .t{font-size:13px;color:var(--mute)}
+.item .n{font-weight:600;line-height:1.35}
+.pill{display:inline-block;font-size:12px;font-weight:600;color:var(--g,var(--mute));background:color-mix(in srgb,var(--g,var(--mute)) 12%,transparent);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px}
+.qbar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mute)}
+.qbar i{flex:1;max-width:120px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+.qbar i::after{content:"";display:block;height:100%;width:var(--q);background:var(--qc)}
+.list{display:grid;gap:10px}
+.row{padding:16px 18px;border:1px solid var(--line);border-radius:16px}
+.row h4{margin:0;font-size:16px;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.row p{margin:6px 0 0;font-size:14px;color:var(--mute);white-space:pre-line}
+.sec{font-size:13px;font-weight:700;color:var(--mute);margin:28px 0 10px}.sec:first-child{margin-top:0}
+.tri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tri span{font-size:13px;background:var(--soft);border-radius:8px;padding:3px 9px}
+.sib{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.sib:hover{border-color:var(--ink)}
+.sib b{font-weight:700}.sib .lv{font-weight:700;font-variant-numeric:tabular-nums}
+.sib.me{border-color:var(--acc);background:var(--accs)}
+pre{background:var(--soft);border-radius:16px;padding:18px;overflow:auto;font-size:12px;line-height:1.5;max-height:70vh}
+.empty{color:var(--mute);padding:40px 0;text-align:center}
+.copy{float:right}
+</style>
+
+<style>
+dialog{border:1px solid var(--line);border-radius:20px;padding:28px;max-width:460px;width:calc(100% - 32px);background:var(--bg);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,12,15,.35);backdrop-filter:blur(2px)}
+dialog h3{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
+dialog p{margin:0 0 18px;font-size:14px}
+dialog input{width:100%;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;background:var(--soft)}
+.drow{display:flex;gap:8px;margin-top:18px;align-items:center}.drow .sp{flex:1}
+.primary{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 18px;min-height:40px;font-weight:600}
+.kstate{font-size:13px;margin-top:10px}
+footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--mute)}
+</style>
+<dialog id="dlg">
+  <form id="kf">
+    <h3>API 키</h3>
+    <p class="mute">로스트아크 개발자 사이트(developer-lostark.game.onstove.com)에서 받은 키를 붙여넣어 주세요. 키는 이 PC의 이 브라우저에만 저장되고, 로스트아크 API를 부를 때만 쓰여요.</p>
+    <input id="key" type="password" placeholder="eyJ0eXAiOiJKV1Qi…" autocomplete="off" aria-label="API 키">
+    <div class="kstate mute" id="kstate"></div>
+    <div class="drow">
+      <button class="ghost" type="button" id="kDel">삭제</button>
+      <span class="sp"></span>
+      <button class="ghost" type="button" id="kClose">닫기</button>
+      <button class="primary" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<footer><div class="wrap">데이터: Lostark Open API · API 키는 이 브라우저에만 저장돼요 · 개인용 페이지</div></footer>
+
+<script>
+{
+const API = 'https://developer-lostark.game.onstove.com';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const strip = s => String(s ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const url = u => typeof u === 'string' && u.startsWith('https://') ? esc(u) : '';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const GRADE = {'일반':['#868e96','#adb5bd'],'고급':['#2f9e44','#69db7c'],'희귀':['#1c7ed6','#4dabf7'],'영웅':['#9c36b5','#da77f2'],'전설':['#e67700','#ffa94d'],'유물':['#e8590c','#ff8743'],'고대':['#9a7b3c','#d9c38c'],'에스더':['#0c8599','#3bc9db']};
+const gstyle = g => { const c = GRADE[strip(g)]; return c ? ` style="--g:light-dark(${c[0]},${c[1]})"` : ''; };
+const pill = g => g ? `<span class="pill"${gstyle(g)}>${esc(strip(g))}</span>` : '';
+const num = s => parseFloat(String(s ?? '').replace(/,/g, '')) || 0;
+const fmt = v => {
+  if (v == null || v === '') return '—';
+  const s = strip(v);
+  return /^\d{4,}$/.test(s) ? Number(s).toLocaleString('ko-KR') : esc(s);
+};
+
+let D = null, tab = 'eq', current = '';
+const cache = new Map();
+
+function status(msg, err) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
+
+async function call(path) {
+  const key = store.get('loa-key', '');
+  if (!key) throw new Error('NOKEY');
+  let r;
+  try { r = await fetch(API + path, { headers: { accept: 'application/json', authorization: 'bearer ' + key } }); }
+  catch { throw new Error('NET'); }
+  if (!r.ok) throw new Error(String(r.status));
+  const t = await r.text();
+  return t ? JSON.parse(t) : null;
+}
+
+const ERR = {
+  NOKEY: 'API 키를 먼저 저장해 주세요.',
+  NET: 'API에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. 계속 안 되면 브라우저가 요청을 막은 것일 수 있어요.',
+  '401': 'API 키가 맞지 않아요. 오른쪽 위 API 키에서 다시 확인해 주세요.',
+  '429': '요청이 잠시 많았어요. 1분 뒤 다시 시도해 주세요.',
+  '503': '로스트아크 점검 중이라 정보를 불러올 수 없어요.'
+};
+
+async function search(name) {
+  name = name.trim();
+  if (!name) return;
+  $('q').value = name;
+  const hit = cache.get(name);
+  if (hit && Date.now() - hit.t < 180000) { show(name, hit.d); return; }
+  status('불러오는 중…');
+  const enc = encodeURIComponent(name);
+  const [a, s] = await Promise.allSettled([call('/armories/characters/' + enc), call('/characters/' + enc + '/siblings')]);
+  if (a.status === 'rejected') {
+    const code = a.reason.message;
+    status(ERR[code] || `정보를 불러오지 못했어요. (오류 ${code})`, true);
+    if (code === 'NOKEY' || code === '401') openKey();
+    return;
+  }
+  if (!a.value || !a.value.ArmoryProfile) { status(`‘${name}’ 캐릭터를 찾을 수 없어요. 닉네임을 다시 확인해 주세요.`, true); return; }
+  const d = { armory: a.value, siblings: s.status === 'fulfilled' ? (s.value || []) : [] };
+  cache.set(name, { t: Date.now(), d });
+  const rec = [name, ...store.get('loa-recent', []).filter(n => n !== name)].slice(0, 8);
+  store.set('loa-recent', rec);
+  renderRecent();
+  show(name, d);
+}
+
+function show(name, d) {
+  D = d; current = name; status('');
+  document.body.classList.add('compact');
+  $('res').hidden = false;
+  const P = d.armory.ArmoryProfile || {};
+  $('pMeta').textContent = [P.ServerName, P.CharacterClassName, P.CharacterLevel != null ? 'Lv.' + P.CharacterLevel : ''].filter(Boolean).join(' · ');
+  $('pName').textContent = P.CharacterName || name;
+  $('pIlvl').textContent = P.ItemAvgLevel || '—';
+  $('pCp').textContent = P.CombatPower ?? '—';
+  const info = [
+    ['원정대 레벨', P.ExpeditionLevel],
+    ['길드', P.GuildName ? P.GuildName + (P.GuildMemberGrade ? ` (${P.GuildMemberGrade})` : '') : null],
+    ['칭호', P.Title],
+    ['영지', P.TownName ? P.TownName + (P.TownLevel ? ` Lv.${P.TownLevel}` : '') : null],
+    ['명예', P.HonorPoint]
+  ].filter(([, v]) => v != null && v !== '');
+  $('pList').innerHTML = info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join('');
+  const img = $('pImg');
+  if (url(P.CharacterImage)) { img.src = P.CharacterImage; img.parentElement.hidden = false; } else img.parentElement.hidden = true;
+  const order = ['공격력', '최대 생명력', '치명', '특화', '신속', '기량'];
+  const stats = (P.Stats || []).slice().sort((x, y) => (order.indexOf(x.Type) + 1 || 99) - (order.indexOf(y.Type) + 1 || 99));
+  $('stats').innerHTML = stats.map(st => `<div class="stat"><span class="lbl">${esc(strip(st.Type))}</span><b>${fmt(st.Value)}</b></div>`).join('');
+  $('stats').hidden = !stats.length;
+  renderTabs(); renderPanel(); renderFav();
+  document.title = `${P.CharacterName || name} · 로아 캐릭터 조회`;
+}
+
+const TABS = [['eq', '장비'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
+function renderTabs() {
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${l}</button>`).join('');
+}
+
+function tipInfo(e) {
+  const out = { q: null, lv: null };
+  const lvOf = s => { const m = strip(s).match(/아이템 레벨\s*([\d,.]+)/); return m ? m[1] : null; };
+  try {
+    const walk = o => {
+      if (typeof o === 'string') { if (out.lv == null) out.lv = lvOf(o); return; }
+      if (!o || typeof o !== 'object') return;
+      if (out.q == null && 'qualityValue' in o) out.q = o.qualityValue;
+      for (const v of Object.values(o)) walk(v);
+    };
+    walk(JSON.parse(e.Tooltip));
+  } catch { out.lv = lvOf(e.Tooltip); }
+  return out;
+}
+const qcolor = q => q >= 100 ? 'light-dark(#e8590c,#ff8743)' : q >= 90 ? 'light-dark(#9c36b5,#da77f2)' : q >= 70 ? 'light-dark(#1c7ed6,#4dabf7)' : q >= 30 ? 'light-dark(#2f9e44,#69db7c)' : 'light-dark(#868e96,#adb5bd)';
+
+function genericLine(it) {
+  if (it == null || typeof it !== 'object') return `<div class="row"><h4>${esc(strip(it))}</h4></div>`;
+  const name = it.Name ?? it.Title ?? it.Type ?? '';
+  const vals = [['Level', 'Lv.'], ['Point', '포인트 '], ['Value', ''], ['Tier', '티어 '], ['EnhanceLevel', '강화 ']]
+    .filter(([k]) => it[k] != null && it[k] !== '' && typeof it[k] !== 'object').map(([k, p]) => p + strip(it[k]));
+  const desc = it.Description ?? it.Desc ?? (typeof it.Tooltip === 'string' && !it.Tooltip.trim().startsWith('{') ? it.Tooltip : '');
+  const icon = url(it.Icon) ? `<img src="${url(it.Icon)}" alt="" width="24" height="24" style="border-radius:6px">` : '';
+  const kids = Object.entries(it).filter(([, v]) => Array.isArray(v) && v.length && typeof v[0] === 'object');
+  return `<div class="row"><h4>${icon}${pill(it.Grade)}${esc(strip(name))}${vals.length ? ` <span class="mute small">${esc(vals.join(' · '))}</span>` : ''}</h4>${desc ? `<p>${esc(strip(desc))}</p>` : ''}${kids.map(([k, v]) => `<div class="tri">${v.map(x => `<span>${esc(strip(x.Name ?? x.Title ?? ''))}${x.Level != null ? ' Lv.' + esc(strip(x.Level)) : ''}${x.Point != null ? ' ' + esc(strip(x.Point)) + 'P' : ''}</span>`).join('')}</div>`).join('')}</div>`;
+}
+function generic(obj) {
+  if (!obj || typeof obj !== 'object') return '';
+  let h = '';
+  const flat = Object.entries(obj).filter(([k, v]) => v != null && v !== '' && typeof v !== 'object' && !/Icon|Image|Tooltip/i.test(k));
+  if (flat.length) h += `<div class="row">${flat.map(([k, v]) => `<p style="margin:2px 0"><b style="color:var(--ink)">${esc(k)}</b> ${esc(strip(v))}</p>`).join('')}</div>`;
+  for (const [k, v] of Object.entries(obj)) {
+    if (Array.isArray(v) && v.length) h += `<div class="sec">${esc(k)}</div><div class="list">${v.map(genericLine).join('')}</div>`;
+    else if (v && typeof v === 'object' && !Array.isArray(v)) h += `<div class="sec">${esc(k)}</div>${generic(v)}`;
+  }
+  return h;
+}
+
+const empty = '<p class="empty">이 캐릭터는 해당 정보가 없어요.</p>';
+const PANELS = {
+  eq() {
+    const eq = D.armory.ArmoryEquipment || [];
+    if (!eq.length) return empty;
+    return `<div class="grid2">${eq.map(e => {
+      const t = tipInfo(e);
+      const q = t.q != null && t.q >= 0 ? `<div class="qbar"><i style="--q:${Math.max(0, Math.min(100, +t.q))}%;--qc:${qcolor(+t.q)}"></i>품질 ${esc(t.q)}</div>` : '';
+      return `<div class="item">${url(e.Icon) ? `<img src="${url(e.Icon)}" alt="">` : '<img alt="">'}<div><div class="t">${esc(strip(e.Type))}${t.lv ? ' · 레벨 ' + esc(t.lv) : ''}</div><div class="n">${pill(e.Grade)}${esc(strip(e.Name))}</div>${q}</div></div>`;
+    }).join('')}</div>`;
+  },
+  eng() {
+    const E = D.armory.ArmoryEngraving || {};
+    const list = E.Effects || E.ArkPassiveEffects || E.Engravings || [];
+    if (!list.length) return empty;
+    return `<div class="list">${list.map(x => `<div class="row"><h4>${pill(x.Grade)}${esc(strip(x.Name))}${x.Level != null ? ` <span class="mute small">Lv.${esc(x.Level)}</span>` : ''}${x.AbilityStoneLevel ? ` <span class="mute small">· 돌 Lv.${esc(x.AbilityStoneLevel)}</span>` : ''}</h4>${x.Description ? `<p>${esc(strip(x.Description))}</p>` : ''}</div>`).join('')}</div>`;
+  },
+  ap() { return generic(D.armory.ArkPassive) || empty; },
+  ag() { return generic(D.armory.ArkGrid) || empty; },
+  sk() {
+    const sk = (D.armory.ArmorySkills || []).filter(s => s.Level > 1 || (s.Tripods || []).some(t => t.IsSelected) || s.DamageGem || s.HasteGem || s.Rune)
+      .sort((a, b) => (b.Level || 0) - (a.Level || 0));
+    if (!sk.length) return empty;
+    const gem = g => g ? esc(strip(g.Name || (g.Level != null ? g.Level + '레벨' : ''))) : '';
+    return `<div class="grid2">${sk.map(s => {
+      const tr = (s.Tripods || []).filter(t => t.IsSelected);
+      const gems = [s.DamageGem && '피해 ' + gem(s.DamageGem), s.HasteGem && '가속 ' + gem(s.HasteGem), s.Rune && '룬 ' + esc(strip(s.Rune.Name))].filter(Boolean);
+      return `<div class="row"><h4>${url(s.Icon) ? `<img src="${url(s.Icon)}" alt="" width="28" height="28" style="border-radius:8px">` : ''}${esc(strip(s.Name))} <span class="mute small">Lv.${esc(s.Level)}</span></h4>${tr.length ? `<div class="tri">${tr.map(t => `<span>${esc(strip(t.Name))}</span>`).join('')}</div>` : ''}${gems.length ? `<p>${gems.join(' · ')}</p>` : ''}</div>`;
+    }).join('')}</div>`;
+  },
+  sib() {
+    const list = (D.siblings || []).slice().sort((a, b) => num(b.ItemAvgLevel) - num(a.ItemAvgLevel));
+    if (!list.length) return empty;
+    const servers = [...new Set(list.map(c => c.ServerName))];
+    return servers.map(sv => `<div class="sec">${esc(sv)} · ${list.filter(c => c.ServerName === sv).length}캐릭터</div><div class="list">${list.filter(c => c.ServerName === sv).map(c =>
+      `<button class="sib${c.CharacterName === current ? ' me' : ''}" type="button" data-n="${esc(c.CharacterName)}"><span><b>${esc(c.CharacterName)}</b> <span class="mute small">${esc(c.CharacterClassName)} · Lv.${esc(c.CharacterLevel)}</span></span><span class="lv">${esc(c.ItemAvgLevel)}</span></button>`).join('')}</div>`).join('');
+  },
+  raw() { return `<button class="ghost copy" type="button" id="cp">복사</button><p class="mute small">API가 돌려준 데이터 그대로예요.</p><pre id="rawpre"></pre>`; }
+};
+function renderPanel() {
+  $('panel').innerHTML = PANELS[tab]();
+  if (tab === 'raw') $('rawpre').textContent = JSON.stringify(D, null, 2);
+}
+
+function renderRecent() {
+  const f = store.get('loa-fav', []);
+  const r = store.get('loa-recent', []).filter(n => !f.includes(n)).slice(0, 6);
+  $('recent').innerHTML = f.map(n => `<button class="chip fav" type="button" data-n="${esc(n)}">★ ${esc(n)}</button>`).join('')
+    + r.map(n => `<button class="chip" type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+}
+function renderFav() {
+  const on = store.get('loa-fav', []).includes(current);
+  $('fav').setAttribute('aria-pressed', on);
+  $('fav').textContent = on ? '★ 즐겨찾기' : '☆ 즐겨찾기';
+}
+
+function openKey() {
+  const k = store.get('loa-key', '');
+  $('key').value = '';
+  $('kstate').textContent = k ? `저장된 키가 있어요 (…${k.slice(-6)})` : '아직 저장된 키가 없어요.';
+  if (!$('dlg').open) $('dlg').showModal();
+  $('key').focus();
+}
+
+$('sf').addEventListener('submit', e => { e.preventDefault(); search($('q').value); });
+$('recent').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) search(b.dataset.n); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; renderTabs(); renderPanel(); });
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('[data-n]');
+  if (b) { search(b.dataset.n); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (e.target.id === 'cp') navigator.clipboard?.writeText($('rawpre').textContent).then(() => { e.target.textContent = '복사됨'; }, () => {});
+});
+$('fav').addEventListener('click', () => {
+  const f = store.get('loa-fav', []);
+  store.set('loa-fav', f.includes(current) ? f.filter(n => n !== current) : [...f, current]);
+  renderFav(); renderRecent();
+});
+$('keyBtn').addEventListener('click', openKey);
+$('kClose').addEventListener('click', () => $('dlg').close());
+$('kDel').addEventListener('click', () => { store.del('loa-key'); $('kstate').textContent = '키를 삭제했어요.'; });
+$('kf').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = $('key').value.trim().replace(/^bearer\s+/i, '');
+  if (!v) { $('kstate').textContent = '키를 붙여넣어 주세요.'; return; }
+  store.set('loa-key', v);
+  $('dlg').close();
+  status('API 키를 저장했어요.');
+  if ($('q').value.trim()) search($('q').value);
+});
+$('home').addEventListener('click', e => { e.preventDefault(); document.body.classList.remove('compact'); $('res').hidden = true; status(''); $('q').focus(); });
+
+renderRecent();
+const last = store.get('loa-recent', [])[0];
+if (!store.get('loa-key', '')) status('처음이라면 오른쪽 위 ‘API 키’에서 키를 먼저 저장해 주세요.');
+else if (last) search(last);
+}
+</script>
+</body>
+</html>

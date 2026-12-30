@@ -50,6 +50,7 @@ a{color:inherit}
 .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
 .fx-sum{display:flex;flex-wrap:wrap;gap:8px 16px;margin:4px 0 10px}.fx-sum span{display:flex;flex-direction:column}.fx-sum em{font-style:normal;font-size:12px;opacity:.7}.fx-sum b{font-size:15px}.fx-table{display:grid;gap:2px;font-size:13px}.fx-row{display:grid;grid-template-columns:1.6fr .9fr .7fr 1fr .8fr;gap:6px;padding:5px 0;border-bottom:1px solid rgba(0,0,0,.08);align-items:start}.fx-row small{display:block;font-size:11px;opacity:.7}.fx-row.head{font-size:12px;opacity:.7}.fx-row span:nth-child(n+3){text-align:right}@media(max-width:560px){.fx-row{grid-template-columns:1.3fr .8fr .7fr .9fr}.fx-row span:nth-child(5){display:none}}
+.bp{border:1px solid var(--cobalt);box-shadow:var(--shadow);background:var(--paper);padding:18px 18px 10px;margin:18px 0 14px}.bp-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:10px;flex-wrap:wrap}.bp-head>div{display:flex;flex-direction:column;gap:2px}.bp-big{font-size:40px;line-height:1.05;letter-spacing:-.02em}.bp-side{text-align:right}.bp-side b{font-size:22px}.bp-row{display:grid;grid-template-columns:minmax(110px,1.1fr) 1.3fr minmax(70px,auto);gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}.bp-row.total{font-weight:700;background:rgba(193,214,255,.25);padding:8px 6px;margin-top:6px}.bp-row.sub{padding:3px 0 3px 26px;font-size:12px;color:var(--mute);border-bottom:0}.bp-name{display:flex;align-items:center;gap:8px}.bp-dot{width:10px;height:10px;border-radius:3px;flex:none}.bp-dot.c,.bp-bar i.c{background:#e8818a}.bp-dot.o,.bp-bar i.o{background:#f0b664}.bp-bar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:#e7e7f0}.bp-bar i{display:block;height:100%}.bp-val{text-align:right;font-variant-numeric:tabular-nums}.calc-sub{margin-top:26px}@media(max-width:560px){.bp{padding:14px 12px 8px}.bp-big{font-size:32px}.bp-row{grid-template-columns:minmax(92px,1fr) 1fr auto;gap:8px;font-size:13px}}
 </style>
 </head>
 <body>
@@ -1469,15 +1470,41 @@ function labHTML(){
   const L=getLab(),b=L.b;
   return `<section id="calc" class="calc">
     <div class="stripe"><div><div class="kicker">LOA LOOKUP　/　${esc(current)} · ${esc(b.build)}</div>
-    <h2>${b.support?'조력 피해 계산':'스킬별 기대 피해'}</h2></div>
+    <h2>${b.support?'버프력':'스킬별 기대 피해'}</h2></div>
     <div class="inline"><span class="tag">${L.origin} · 추정</span>${btn('reset','초기화')}</div></div>
-    <div id="problem" role="alert"></div><div id="results" aria-live="polite"></div><div id="specup"></div>
+    ${b.support?'<div id="buffpow"></div><div id="specup"></div><div class="stripe calc-sub"><h3>조력 피해 계산</h3><small>딜러 피해를 넣으면 조력 피해를 추정해요</small></div><div id="problem" role="alert"></div><div id="results" aria-live="polite"></div>':'<div id="problem" role="alert"></div><div id="results" aria-live="polite"></div><div id="specup"></div>'}
     ${b.support?assistForm(L):dealerForm(L)}
     <div class="inline actions">${btn('export','결과 CSV 저장')}${b.support?'':btn('keep','1회 피해식 저장')+'<small id="savedNote"></small>'}${btn('paste','캐릭터 원본 불러오기')}<small>기준일 ${DEAL.asOf} · 저장된 사이클과 버프값 사용</small></div>
     <section id="importForm" hidden>${brief('기존 조회 사이트에서 이 캐릭터의 원본 데이터를 복사해 붙여 넣으세요. 이 브라우저에서만 읽습니다. API 키는 입력하지 마세요.')}<textarea aria-label="캐릭터 원본 JSON" rows="4"></textarea>${btn('apply','불러오기')}<small id="jsonMsg"></small></section>
     </section>`;
 }
 // 아크그리드 코어: 학습 때와 달라진 코어 안내와, 계산에 넣은 코어 효과 목록
+// 서포터 버프력: 가동률 100%일 때 딜러(공격력 110만)가 받는 효과를 공격력으로 환산
+function buffHTML(L){
+  const {b,v}=L, A=1100000, N=b.sup?.names||{}, P=x=>1+x/100;
+  const full={...v,낙인:100,공증:100,피증1:100,피증2:100};
+  const F=Combat.multiplier(full,A), C=Combat.multiplier({...full,피증1:0,피증2:0},A);
+  if(!(F.factor>1))return '';
+  const lnF=Math.log(F.factor), man=x=>(x>=0?'+':'−')+fixed(Math.abs(x)/1e4,1)+'만', w=x=>Math.max(0,Math.min(100,Math.log(x)/lnF*100));
+  const mark=(P(v.mark)*P(v.grid)-1)*100, sup=(P(v.skill)*P(v.support)-1)*100;
+  const bar=(x,cls='')=>'<span class="bp-bar"><i class="'+cls+'" style="width:'+w(x)+'%"></i></span>';
+  const row=(icon,name,val,x,cls,sub)=>'<div class="bp-row'+(sub?' sub':'')+'"><span class="bp-name">'+(icon?'<b class="bp-dot '+cls+'"></b>':'')+esc(name)+'</span>'+(sub?'<span></span>':bar(x,cls))+'<span class="bp-val">'+val+'</span></div>';
+  const keep=[
+    row(1,'공격력 버프',man(C.added),1+C.added/A,'c'),
+    mark>0?row(1,'낙인',fixed(mark)+'%',P(mark),'c'):'',
+    sup>0?row(1,N.support||'빛의 지원',fixed(sup)+'%',P(sup),'c')+(v.skill>0?row(0,'기본 효과',fixed(v.support)+'%',0,'',1)+row(0,'스킬 피해 지원',fixed(v.skill)+'%',0,'',1):''):'',
+    v.wing>0?row(1,N.wing||'해방의 날개',fixed(v.wing)+'%',P(v.wing),'c'):'',
+    v.polish>0?row(1,N.polish||'가호',fixed(v.polish)+'%',P(v.polish),'c'):''].join('');
+  const burst=[[N.p1||'빛의 해방',v.first],[N.p2||'신의 증명',v.second]].map(([n,x])=>x>0?row(1,n,fixed(x)+'%',P(x),'o'):row(1,n,'확인 필요',1,'o')).join('');
+  const cp=D.armory?.ArmoryProfile?.CombatPower;
+  return '<div class="bp">'+
+    '<div class="bp-head"><div><b class="bp-big">'+man((C.factor-1)*A)+'</b><span class="mute small">공격력 환산 · 상시 버프력</span></div>'+
+    '<div class="bp-side"><span class="mute small">순간 버프력</span><b>'+man((F.factor-1)*A)+'</b></div></div>'+
+    (cp?'<div class="bp-row total"><span class="bp-name">전투력</span><span></span><span class="bp-val">'+esc(cp)+'</span></div>':'')+
+    '<div class="bp-row total"><span class="bp-name">상시 버프력</span>'+bar(C.factor,'c')+'<span class="bp-val">'+man((C.factor-1)*A)+'</span></div>'+keep+
+    '<div class="bp-row total"><span class="bp-name">순간 버프력</span><span class="bp-bar"><i class="c" style="width:'+w(C.factor)+'%"></i><i class="o" style="width:'+(100-w(C.factor))+'%"></i></span><span class="bp-val">'+man((F.factor-1)*A)+'</span></div>'+burst+
+    '</div>'+brief('공격력 110만 딜러가 모든 버프를 100% 받는다고 보고 피해 증가를 공격력으로 바꾼 값이에요. 순간 버프력은 상시 버프에 '+esc(N.p1||'빛의 해방')+'·'+esc(N.p2||'신의 증명')+'까지 더한 값이에요.'+(b.note?' '+esc(b.note):''));
+}
 // 스펙업 효율: 공격력 기준으로 바꾼 한 줄 목록
 function specHTML(L){
   let list;
@@ -1623,6 +1650,7 @@ function refreshLab(){
   }
   $('results').innerHTML='<div class="band">'+tiles+'</div>'+notice;
   if($('specup'))$('specup').innerHTML=specHTML(L);
+  if($('buffpow'))$('buffpow').innerHTML=buffHTML(L);
 }
 function labExport(L){
   const rows=L.b.support?[['딜러','전 피해(억)','후 피해(억)','조력(억)','조력 DPS(억)','지분(%)','증가(%)'],...Combat.assist(L).result.filter(Boolean).map(p=>[p.name,p.before,p.after,p.gain,p.dps,p.share,p.rate])]:

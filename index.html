@@ -1491,7 +1491,6 @@ function getLab(reset=false){
 }
 // 로스트빌드 공개 캐릭터 화면에서 확인한 표시값. 구간은 화면상 평균 대비 양 끝의 근삿값(%).
 const BuildPanel=(()=>{
-const date='2026. 12. 31.';
 function dealer(build,cp,n,rank,code,raw){
  const skills=raw.trim().split('\n').map((s,id)=>{
   const [name,icon,hit,dps,low,high]=s.split('|');
@@ -1617,8 +1616,6 @@ function render(){
    ${who?`<div class="lb-title">${icon(who)}${who.name}</div>`:''}
    <div class="lb-value">${who?who.hit:p.buffs[0][1]} <small>${who?'기대 피해':'공격력 환산'}</small></div>
    ${who?`<div class="lb-pair"><span>스킬 DPS</span><b>${who.dps}</b></div>`:`<div class="lb-pair"><span>순간 버프력</span><b>${p.buffs.find(x=>x[0]==='순간 버프력')[1]}</b></div>`}
-   <div class="lb-rank">${p.build} ${fixed(p.n,0)}명 중 <strong>상위 ${p.rank}%</strong><div><i style="width:${100-p.rank}%"></i></div></div>
-   <div class="lb-note">로스트빌드 · ${date} 조회 기준</div>
    ${diff?`<div class="lb-diff">현재 전투력 ${fixed(cp)} · 조회 당시와 달라요.</div>`:''}
    <button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>
   </div>
@@ -3363,8 +3360,8 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 .lb-top{flex-wrap:wrap;margin:20px 0 14px}
 .lb-card,.gear-card,.gear-other,.learn-gate,.sim-inner{border:1px solid var(--hair);border-radius:var(--r);background:white;min-width:0}
 .lb-card{display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr);overflow:hidden;color:var(--ink)}
-.lb-overview{background:linear-gradient(150deg,#f8faff,#eff3fa);border-right:1px solid var(--hair);padding:clamp(18px,2.3vw,34px)}
-.lb-note,.lb-tools>span,.lb-diff,.lb-pair,.lb-rank{font-size:13px;color:#556074}
+.lb-overview{background:linear-gradient(150deg,#f8faff,#eff3fa);border-right:1px solid var(--hair);padding:clamp(20px,2vw,28px)}
+.lb-note,.lb-tools>span,.lb-diff,.lb-pair{font-size:13px;color:#556074}
 .lb-title,.lb-value,.lb-mode,.lb-line>span:first-child,.gear-id,.gear-controls,.gear-controls label,.gear-other summary,.learn-line{display:flex;align-items:center;gap:9px}
 .lb-title{font-weight:700;font-size:clamp(18px,1.7vw,23px);margin-top:9px;line-height:1.25;word-break:keep-all}
 .lb-title img,.lb-line img,.gear-id img,.gear-other img{width:34px;height:34px;border-radius:6px;flex:none;object-fit:cover}
@@ -3373,11 +3370,7 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 .lb-value small{font:500 13px var(--font);letter-spacing:0}
 .lb-pair{padding:12px 0;border-block:1px solid var(--hair)}
 .lb-pair b{font-size:16px;color:var(--ink)}
-.lb-rank{margin:24px 0}
-.lb-rank strong{color:#067d63}
-.lb-rank>div{height:6px;border-radius:6px;background:#dfebee;margin-top:9px}
-.lb-rank i{display:block;height:100%;background:#68d6aa;border-radius:inherit}
-.lb-diff{margin-top:6px;color:#965510}
+.lb-diff{margin-top:10px;color:#965510}
 .lb-chart{padding:18px;min-width:0}
 .lb-tools{flex-wrap:wrap;margin-bottom:10px}
 .lb-mode{border-radius:10px;background:var(--frost);padding:3px;gap:1px}
@@ -3445,9 +3438,9 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 .with-base .gear-more{grid-column:1/-1;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;background:var(--glass);border-radius:7px;padding:8px}
 .gear-full,.gear-other .tip{padding:12px 16px;font-size:13px}
 .gear-full>.tip{padding:10px 0;margin:0}
-@media(max-width:960px){.gear-layout,.lb-card{grid-template-columns:1fr}.lb-overview{border:0;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;align-items:center}.lb-title,.lb-value,.lb-rank{margin:3px 0}.lb-overview>:first-child,.lb-title,.lb-diff{grid-column:1/-1}}
+@media(max-width:960px){.gear-layout,.lb-card{grid-template-columns:1fr}.lb-overview{border:0;border-bottom:1px solid var(--hair);display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;align-items:center}.lb-title,.lb-value{margin:3px 0}.lb-overview>:first-child,.lb-title,.lb-diff{grid-column:1/-1}}
 @media(max-width:570px){
- .lb-overview{display:block;padding:16px}.lb-title{margin:8px 0}.lb-value{font-size:36px}.lb-rank{margin:12px 0}.lb-pair{padding:6px 0}
+ .lb-overview{display:block;padding:16px}.lb-title{margin:8px 0}.lb-value{font-size:36px}.lb-pair{padding:6px 0}
  .lb-chart{padding:12px 8px}.lb-line{grid-template-columns:minmax(0,1fr) 64px;gap:3px 8px;padding:6px 5px;font-size:13px}
  .lb-line>span:first-child{grid-column:1;grid-row:1}.lb-line strong{grid-row:1;grid-column:2}
  .lb-track{grid-column:1/-1;margin-left:32px;height:6px}.lb-track i{top:2px}
@@ -3462,8 +3455,19 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 #learned,.lab-sim{scroll-margin-top:132px}
 .lb-jump{margin-top:16px;border:1px solid var(--hair);font-size:13px;font-weight:600;color:var(--ink);padding:8px 14px;background:white;border-radius:10px}
 .lb-jump:hover{border-color:var(--arc);color:var(--arc)}
-.lb-overview{position:relative}
-@media(min-width:961px){.lb-overview{display:flex;flex-direction:column;align-items:stretch}.lb-jump{align-self:flex-start}}
+@media(min-width:961px){
+ .lb-overview{display:flex;flex-direction:column;justify-content:center}
+ .lb-jump{margin-top:18px;align-self:stretch;min-height:40px}
+}
+@media(min-width:571px) and (max-width:960px){
+ .lb-overview{gap:8px 22px}
+ .lb-overview .lb-jump{grid-column:1/-1;justify-self:start;margin-top:4px}
+}
+@media(max-width:570px){
+ .lb-overview .lb-value{margin:10px 0 12px}
+ .lb-overview .lb-pair{padding:10px 0}
+ .lb-overview .lb-jump{width:100%;margin-top:12px;min-height:40px}
+}
 .lb-title img,.lb-line img,.gear-id img{background:#e9edf4}
 </style>
 </body>

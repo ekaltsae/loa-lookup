@@ -1,13 +1,13 @@
 // LOA lookup 중계 서버 (Cloudflare Worker)
 // - 로스트아크 API 키는 코드에 넣지 않고, Worker 설정의 비밀값 LOA_KEY에 저장합니다.
 // - https://ekaltsae.github.io 에서 온 요청만 받습니다.
-// - 바로가기 6명과, 그 6명의 원정대(같은 계정) 캐릭터만 조회할 수 있습니다.
+// - 바로가기 7명과, 그 7명의 원정대(같은 계정) 캐릭터만 조회할 수 있습니다.
 // - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
 //   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
 
 const API = 'https://developer-lostark.game.onstove.com';
 const SITE = 'https://ekaltsae.github.io';
-const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤'];
+const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤', '밍삐'];
 const MODELS = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/qwen/qwen3.8-27b'];
 const AI_PER_DAY = 40;        // 접속 주소(IP)당 하루 이미지 분석 횟수
 const MAX_IMAGES = 4;         // 한 번에 올릴 수 있는 이미지 수

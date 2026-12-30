@@ -2104,12 +2104,14 @@ const editDist=(a,b)=>{a=[...a];b=[...b];const d=Array.from({length:a.length+1},
 function faNear(name,known){
   const x=nkey(name);if(!x)return name;
   let best=null,bd=1e9;for(const k of known){const d=editDist(x,nkey(k));if(d<bd){bd=d;best=k}}
-  return best&&bd<=Math.max(1,Math.floor([...x].length/3))?best:name;
+  return best&&bd<=Math.max(1,Math.round([...x].length*.4))?best:name;
 }
 function faFix(scans){
   const b=DEAL.chars[FA.who]||{}, known=new Set([...(D.armory?.ArmorySkills||[]).map(s=>s.Name),...(b.share||[]).map(l=>l.split(/ ×| — /)[0]),...Object.keys(Combat.table),'기본 공격','기타','신의 증명','빛의 해방','신념의 빛','브륀디아의 의식','브륀디아의 성역']);
   const fix=r=>r&&r.name?{...r,name:faNear(r.name,known)}:r;
-  const top=scans.filter(x=>x.page==='종합').length?scans.filter(x=>x.page==='종합'):scans.filter(x=>x.duration_s>0);
+  // 종합 화면: 표(스킬·조력)가 없고 지표가 있는 캡처. 표가 있는 화면의 지표는 표 칸을 잘못 읽은 것이라 버린다
+  const summary=x=>!(x.skills||[]).length&&!(x.assists||[]).length&&(x.metrics||[]).length;
+  const top=scans.filter(summary).length?scans.filter(summary):scans.filter(x=>x.page==='종합'&&x.duration_s>0);
   const prev=(FA.records||[]).map(x=>x.content).filter(Boolean);
   return scans.map(x=>{
     let content=x.content||'';
@@ -2373,7 +2375,7 @@ async function faRun() {
     const bad = (j.results || []).length - ok.length;
     FA.msg = ok.length ? (bad ? `${bad}장은 읽지 못했어요. 읽은 값을 확인해 주세요.` : '판독 결과로 평가했어요. 수치가 다르면 아래에서 수정한 뒤 다시 평가하세요.') : '이미지를 읽지 못했어요. 직접 입력해 주세요.';
     if (ok.length && mixed) FA.msg += ' 캡처마다 기록 시각이나 전투 시간이 다르게 읽혔어요. 같은 전투인지 확인해 주세요.';
-    if(current==='초구'&&ok.length&&ok.every(r=>r.data.role==='dealer'))FA.msg+=' 조력 피해로 확인되지 않은 총 피해량과 DPS는 비워 두었어요.';
+    if(current==='초구'&&ok.length&&ok.every(r=>r.data.role==='dealer'&&r.data.page!=='종합'))FA.msg+=' 조력 피해로 확인되지 않은 총 피해량과 DPS는 비워 두었어요.';
     FA.msgErr = !ok.length;
   } catch (e) { if(FA.job!==job)return;FA.msg = faErr(e); FA.msgErr = true; }
   FA.busy=false;

@@ -188,9 +188,10 @@ body.compact .lede{display:none}
       </div>
       <div class="pfoot"><dl class="plist" id="pList"></dl><div class="achv" id="pAch" hidden></div></div>
     </div>
-    <div class="pimg"><img id="pImg" alt="캐릭터 모습">
+    <div class="pcol"><div class="pimg"><img id="pImg" alt="캐릭터 모습">
       <svg class="pfx" aria-hidden="true"><svg x="0" y="100%" overflow="visible"><path d="M20-92v20q0 52 52 52h20"/><circle class="dot" cx="20" cy="-92" r="2.5"/><circle class="dot" cx="92" cy="-20" r="2.5"/></svg><svg x="100%" y="0" overflow="visible"><path d="M-92 20h20q52 0 52 52v20"/><circle class="dot" cx="-92" cy="20" r="2.5"/><circle class="dot" cx="-20" cy="92" r="2.5"/></svg></svg>
       <span class="mk a" id="mkA" aria-hidden="true"></span><span class="mk b" id="mkB" aria-hidden="true"></span></div>
+      <div class="emb" id="pEmb" role="img" aria-label="휘장" hidden></div></div>
   </section>
 
 <style>
@@ -730,6 +731,10 @@ function show(name, d) {
   loadAch(P.CharacterName || name);
   const img = $('pImg');
   if (url(P.CharacterImage)) { setPortrait(img, P.CharacterImage); img.parentElement.hidden = false; } else img.parentElement.hidden = true;
+  // 휘장: 대표로 걸어 둔 것만 API에 들어온다(없으면 칸을 숨긴다)
+  const deco = P.Decorations || {}, emblems = [deco.Symbol, ...(deco.Emblems || [])].map(url).filter(Boolean);
+  $('pEmb').innerHTML = emblems.map(u => `<img src="${u}" alt="" onerror="this.remove()">`).join('');
+  $('pEmb').hidden = !emblems.length;
   $('mkA').textContent = P.ItemAvgLevel ? 'ilvl ' + strip(P.ItemAvgLevel) : ''; $('mkB').textContent = P.CombatPower ? 'cp ' + strip(P.CombatPower) : '';
   const order = ['공격력', '최대 생명력', '치명', '특화', '신속', '기량'];
   const stats = (P.Stats || []).slice().sort((x, y) => (order.indexOf(x.Type) + 1 || 99) - (order.indexOf(y.Type) + 1 || 99));
@@ -3930,6 +3935,14 @@ body:not(.compact):not(.local) .hmeta{margin:0 0 14px}
 .mk:empty{display:none}
 .mk.a{left:20px;top:20px}.mk.b{right:20px;bottom:20px;flex-direction:row-reverse}
 @media(max-width:760px){.pimg{min-height:0;padding:4% 0 11%}.pimg img{position:static;display:block;width:100%;height:auto;aspect-ratio:612/708}.mk{font-size:11px;gap:6px}.mk::before{width:13px;height:13px}.mk.a{left:16px;top:16px}.mk.b{right:16px;bottom:16px}}
+
+/* 휘장: 캐릭터 이미지 바로 아래 */
+.pcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pcol .pimg{flex:1 1 auto}
+.emb{display:flex;justify-content:center;align-items:center;gap:clamp(10px,3vw,26px);padding:12px 16px;border-radius:var(--r);background:var(--dark)}
+.emb[hidden]{display:none}
+.emb img{display:block;width:clamp(42px,12vw,52px);aspect-ratio:1;object-fit:contain;flex:0 1 auto}
+@media(max-width:760px){.pcol{order:-1}.pcol .pimg{flex:none}}
 
 /* 능력치 · 탭 */
 .stats{background:var(--plate);border:0}

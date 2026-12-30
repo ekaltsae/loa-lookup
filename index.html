@@ -74,10 +74,6 @@ a{color:inherit}
       <a class="logo" href="#" id="home">loa lookup</a>
       <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li></ul>
     </div>
-    <div class="navr">
-      <button class="ulink" id="keyBtn" type="button">API 키</button>
-      <span class="count" id="favCount" title="즐겨찾기 수">0</span>
-    </div>
   </div>
 </header>
 
@@ -142,7 +138,8 @@ body.compact .lede{display:none}
 .pname{font-size:clamp(48px,7vw,88px);line-height:.95;letter-spacing:-.05em;margin:0 0 32px;font-weight:400}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .big div{border:1px solid var(--cobalt);box-shadow:var(--shadow);padding:18px 20px}
-.big div:first-child{background:var(--aqua)}.big div:last-child{background:var(--butter)}
+.big div:nth-child(1){background:var(--aqua)}.big div:nth-child(2){background:var(--butter)}.big div:nth-child(3){background:var(--blush)}.big div:nth-child(4){background:var(--peri)}
+.big .spd{display:block;font-size:12px;color:var(--mute);margin-top:6px;line-height:1.45}
 .lbl{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
 .big strong{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.04em;font-weight:400}
 .plist{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:28px 0 0;font-size:15px;padding-top:18px;border-top:1px solid var(--rule)}
@@ -159,6 +156,8 @@ body.compact .lede{display:none}
       <div class="big">
         <div><span class="lbl">아이템 레벨</span><strong id="pIlvl"></strong></div>
         <div><span class="lbl">전투력</span><strong id="pCp"></strong></div>
+        <div><span class="lbl">공격 속도 · 추정</span><strong id="pAs"></strong><span class="spd" id="pAsN"></span></div>
+        <div><span class="lbl">이동 속도 · 추정</span><strong id="pMs"></strong><span class="spd" id="pMsN"></span></div>
       </div>
       <dl class="plist" id="pList"></dl>
     </div>
@@ -275,7 +274,7 @@ footer .fmark{font-size:40px;letter-spacing:-.06em;text-transform:none;margin:0 
   </form>
 </dialog>
 
-<footer><div class="wrap"><p class="fmark">loa lookup</p>데이터: Lostark Open API · 딜 분석: LostHub 학습값 · API 키는 이 브라우저에만 저장돼요 · 개인용 페이지</div></footer>
+<footer><div class="wrap"><p class="fmark">loa lookup</p>데이터: Lostark Open API · 딜 분석 기준: LostHub</div></footer>
 
 <script>
 {
@@ -363,6 +362,30 @@ async function search(name) {
   show(name, d);
 }
 
+// 공격·이동 속도 추정: 신속 스탯 + 아크패시브의 상시 효과. 조건이 붙은 효과는 따로 모아 보여줌
+function speedInfo(a) {
+  const pn = (x, re) => { const m = String(x).match(re); return m ? parseFloat(m[1]) : 0; };
+  const flat = v => { const o = []; const w = x => { if (typeof x === 'string') { if (/^\s*[\[{]/.test(x)) { try { w(JSON.parse(x)); return; } catch {} } o.push(strip(x).replace(/\s+/g, ' ')); } else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(v); return o.join(' | '); };
+  const st = ((a.ArmoryProfile || {}).Stats || []).find(s => s.Type === '신속') || {};
+  const tt = strip((st.Tooltip || []).join(' '));
+  const r = { swA: pn(tt, /공격 속도가 ([\d.]+)%/), swM: pn(tt, /이동 속도가 ([\d.]+)%/), cA: [], cM: [] };
+  r.atk = r.swA; r.mov = r.swM;
+  for (const s of ((a.ArkPassive || {}).Styles || [])) {
+    for (const x0 of flat(s.Tooltip).split('|').flatMap(x => x.split(/다\.\s*/))) {
+      const x = x0.trim();
+      if (!/속도/.test(x) || /재사용|시전 속도|스킬의/.test(x)) continue;
+      const both = pn(x, /공격 및 이동 속도가 ([\d.]+)%/);
+      const va = both || pn(x, /공격 ?속도(?:가| 증가량이)? ([\d.]+)%/);
+      const vm = both || pn(x, /이동 ?속도가 ([\d.]+)%/);
+      if (!va && !vm) continue;
+      const cond = /시[ 에,]|시$|동안|초간|중[ 에]|경우|:/.test(x);
+      const n = strip(s.Name || '');
+      if (cond) { if (va) r.cA.push({ n, v: va }); if (vm) r.cM.push({ n, v: vm }); }
+      else { r.atk += va; r.mov += vm; }
+    }
+  }
+  return r;
+}
 function show(name, d) {
   D = d; current = name; status('');
   document.body.classList.add('compact');
@@ -372,6 +395,10 @@ function show(name, d) {
   $('pName').textContent = P.CharacterName || name;
   $('pIlvl').textContent = P.ItemAvgLevel || '—';
   $('pCp').textContent = P.CombatPower ?? '—';
+  const sp = speedInfo(d.armory);
+  const spNote = (sw, tot, c) => [`신속 +${sw.toFixed(2)}%`].concat(tot - sw > 0.005 ? [`아크패시브 +${(tot - sw).toFixed(2)}%`] : [], c.length ? ['조건부 ' + c.map(x => `${x.n} +${x.v}%`).join(' · ')] : []).join(' · ');
+  $('pAs').textContent = '+' + sp.atk.toFixed(2) + '%'; $('pAsN').textContent = spNote(sp.swA, sp.atk, sp.cA);
+  $('pMs').textContent = '+' + sp.mov.toFixed(2) + '%'; $('pMsN').textContent = spNote(sp.swM, sp.mov, sp.cM);
   const info = [
     ['원정대 레벨', P.ExpeditionLevel],
     ['길드', P.GuildName ? P.GuildName + (P.GuildMemberGrade ? ` (${P.GuildMemberGrade})` : '') : null],
@@ -745,7 +772,6 @@ function renderRecent() {
     + r.map(n => `<button class="chip" type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('');
 }
 function renderFav() {
-  $('favCount').textContent = store.get('loa-fav', []).length;
   const on = store.get('loa-fav', []).includes(current);
   $('fav').setAttribute('aria-pressed', on);
   $('fav').textContent = on ? '★ 즐겨찾기' : '☆ 즐겨찾기';
@@ -773,7 +799,7 @@ $('fav').addEventListener('click', () => {
   store.set('loa-fav', f.includes(current) ? f.filter(n => n !== current) : [...f, current]);
   renderFav(); renderRecent();
 });
-$('keyBtn').addEventListener('click', openKey);
+
 $('kClose').addEventListener('click', () => $('dlg').close());
 $('kDel').addEventListener('click', () => { store.del('loa-key'); $('kstate').textContent = '키를 삭제했어요.'; });
 $('kf').addEventListener('submit', e => {

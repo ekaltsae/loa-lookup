@@ -119,10 +119,19 @@ body.compact .hero h1,body.compact .hero .sub{display:none}
 
 <style>
 .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
-.item{display:flex;gap:14px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px}
-.item img{width:48px;height:48px;border-radius:12px;background:var(--soft);flex:none;object-fit:cover}
-.item .t{font-size:13px;color:var(--mute)}
-.item .n{font-weight:600;line-height:1.35}
+.eqlist{display:grid;gap:10px}
+.eqrow{display:grid;grid-template-columns:minmax(0,270px) minmax(0,1fr);gap:24px;padding:14px 18px;border:1px solid var(--line);border-radius:16px}
+.eqhead{display:flex;gap:12px;align-items:flex-start}
+.eqhead img{width:36px;height:36px;border-radius:9px;background:var(--soft);flex:none;object-fit:cover}
+.eqhead .t{font-size:12px;color:var(--mute)}
+.eqhead .n{font-weight:600;line-height:1.35;font-size:15px}
+.tip{columns:2 230px;column-gap:28px;font-size:13px;line-height:1.55;border-left:1px solid var(--line);padding-left:24px}
+.tip section{break-inside:avoid;margin:0 0 10px}
+.tip h5{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--mute)}
+.tip div{display:flex;gap:7px;align-items:baseline}
+.tip i{width:6px;height:6px;border-radius:50%;flex:none;transform:translateY(-1px);background:var(--line)}
+.tip .none{color:var(--mute)}
+@media(max-width:700px){.eqrow{grid-template-columns:1fr;gap:10px}.tip{columns:1;border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:10px}}
 .pill{display:inline-block;font-size:12px;font-weight:600;color:var(--g,var(--mute));background:color-mix(in srgb,var(--g,var(--mute)) 12%,transparent);border-radius:6px;padding:1px 7px;margin-right:6px;vertical-align:1px}
 .qbar{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--mute)}
 .qbar i{flex:1;max-width:120px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
@@ -287,6 +296,49 @@ function tipInfo(e) {
   } catch { out.lv = lvOf(e.Tooltip); }
   return out;
 }
+const NOISE = /거래|내구도|분해|귀속|판매|수리|품질 업그레이드|착용 가능|장착 가능|사용 가능|획득|입수|클릭|드래그|전용$|^아이템 레벨/;
+const SKIP = new Set(['NameTagBox', 'ItemTitle', 'Progress', 'ShowMeTheMoney']);
+function tipLines(raw) {
+  return String(raw ?? '').split(/<br\s*\/?>|\n/i).map(seg => {
+    const m = seg.match(/COLOR=['"]?(#[0-9a-f]{6})/i);
+    return { c: m ? m[1] : null, t: strip(seg).replace(/\d{5,}/g, n => Number(n).toLocaleString('ko-KR')) };
+  }).filter(l => l.t && !/^[\w\/.:-]+$/.test(l.t));
+}
+function tipSections(e) {
+  let t;
+  try { t = JSON.parse(e.Tooltip); } catch { return []; }
+  if (!t || typeof t !== 'object') return [];
+  const secs = [], etc = [];
+  for (const k of Object.keys(t).sort()) {
+    const el = t[k];
+    if (!el || typeof el !== 'object' || SKIP.has(el.type)) continue;
+    const v = el.value;
+    if (el.type === 'ItemPartBox' && v && typeof v === 'object') { secs.push({ title: strip(v.Element_000), lines: tipLines(v.Element_001) }); continue; }
+    if (el.type === 'IndentStringGroup' && v && typeof v === 'object') {
+      for (const g of Object.values(v)) {
+        if (!g || typeof g !== 'object') continue;
+        const c = g.contentStr;
+        const ls = c && typeof c === 'object' ? Object.values(c).flatMap(x => tipLines(x && typeof x === 'object' ? x.contentStr : x)) : tipLines(c);
+        secs.push({ title: strip(g.topStr), lines: ls });
+      }
+      continue;
+    }
+    if (typeof v === 'string') { etc.push(...tipLines(v).filter(l => !NOISE.test(l.t))); continue; }
+    if (v && typeof v === 'object') {
+      const strs = [];
+      (function w(o) { if (typeof o === 'string') strs.push(o); else if (o && typeof o === 'object') Object.values(o).forEach(w); })(v);
+      etc.push(...strs.flatMap(tipLines).filter(l => !NOISE.test(l.t) && !/^[\d.,%+\s-]+$/.test(l.t)));
+    }
+  }
+  if (etc.length) secs.push({ title: '', lines: etc.slice(0, 14) });
+  return secs.filter(s => s.lines.length);
+}
+function tipHTML(e) {
+  const secs = tipSections(e);
+  if (!secs.length) return '<div class="tip"><span class="none">툴팁 정보가 없어요.</span></div>';
+  return `<div class="tip">${secs.map(s => `<section>${s.title ? `<h5>${esc(s.title)}</h5>` : ''}${s.lines.map(l =>
+    `<div><i${l.c && /\d/.test(l.t) ? ` style="background:${l.c}"` : ''}></i><span>${esc(l.t)}</span></div>`).join('')}</section>`).join('')}</div>`;
+}
 const qcolor = q => q >= 100 ? 'light-dark(#e8590c,#ff8743)' : q >= 90 ? 'light-dark(#9c36b5,#da77f2)' : q >= 70 ? 'light-dark(#1c7ed6,#4dabf7)' : q >= 30 ? 'light-dark(#2f9e44,#69db7c)' : 'light-dark(#868e96,#adb5bd)';
 
 function genericLine(it) {
@@ -316,10 +368,10 @@ const PANELS = {
   eq() {
     const eq = D.armory.ArmoryEquipment || [];
     if (!eq.length) return empty;
-    return `<div class="grid2">${eq.map(e => {
+    return `<div class="eqlist">${eq.map(e => {
       const t = tipInfo(e);
       const q = t.q != null && t.q >= 0 ? `<div class="qbar"><i style="--q:${Math.max(0, Math.min(100, +t.q))}%;--qc:${qcolor(+t.q)}"></i>품질 ${esc(t.q)}</div>` : '';
-      return `<div class="item">${url(e.Icon) ? `<img src="${url(e.Icon)}" alt="">` : '<img alt="">'}<div><div class="t">${esc(strip(e.Type))}${t.lv ? ' · 레벨 ' + esc(t.lv) : ''}</div><div class="n">${pill(e.Grade)}${esc(strip(e.Name))}</div>${q}</div></div>`;
+      return `<div class="eqrow"><div class="eqhead">${url(e.Icon) ? `<img src="${url(e.Icon)}" alt="">` : '<img alt="">'}<div><div class="t">${esc(strip(e.Type))}${t.lv ? ' · 레벨 ' + esc(t.lv) : ''}</div><div class="n">${pill(e.Grade)}${esc(strip(e.Name))}</div>${q}</div></div>${tipHTML(e)}</div>`;
     }).join('')}</div>`;
   },
   eng() {

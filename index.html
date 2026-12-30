@@ -363,7 +363,11 @@ footer .fmark{font-size:40px;letter-spacing:-.06em;text-transform:none;margin:0 
 .calc .spec-row:last-child{border-bottom:0}
 .calc .spec-row .meter{grid-column:1/-1}
 .calc .spec-name small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
-.calc .spec-val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.calc .spec-val{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.calc .spec-val b{display:block;font-weight:600}
+.calc .spec-val small{display:block;font-size:12px;color:var(--mute)}
+.calc .spec-unit{font-size:15px;margin:10px 0 4px}
+.calc .spec-list{border:1px solid var(--rule);background:var(--paper);padding:2px 14px;margin:10px 0}
 .gemsum{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;margin:10px 0}
 .gemhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-bottom:6px}
 .gemhead span{font-size:13px;color:var(--mute)}
@@ -1360,11 +1364,10 @@ const Spec = (() => {
     if (!(base > 0)) return [];
     const items = [], put = (cat, name, M, note = '') => items.push({ cat, name, gain: (total(M) / base - 1) * 100, note });
     const V = o => ({ ...L, v: { ...L.v, ...o } }), F = o => ({ ...L, f: { ...L.f, ...o } });
-    put('특성', '치명 +100', V({ crit: L.v.crit + 100 * CRIT }), '치명타 적중률 +' + (100 * CRIT).toFixed(2) + '%p');
-    put('특성', '특화 +100', V({ special: L.v.special + 100 }), Combat.specs[L.b.cls]?.[1]?.split('.')[0] || '');
-    put('특성', '기량 +100', F({ prow: L.f.prow + 100 * PROW }), '적에게 주는 피해 +' + (100 * PROW).toFixed(2) + '%');
-    items.push({ cat: '특성', name: '신속 +100', gain: null, note: '재사용 대기시간 −' + (100 * CDR).toFixed(2) + '%p · 사용 횟수가 늘어야 피해가 올라요' });
-    put('옵션 1%', '공격력 +1%', V({ atk: L.v.atk * 1.01 }));
+    // 기준 단위: 공격력 +1,000. 다른 항목은 같은 피해가 나오는 공격력으로 바꿔 보여준다
+    const unit = (total(V({ atk: L.v.atk + 1000 })) / base - 1) * 100;
+    items.unit = { name: '공격력 +1,000', gain: unit };
+    items.toAtk = g => g / unit * 1000;
     put('옵션 1%', '추가 피해 +1%p', F({ add: L.f.add + 1 }), '지금 ' + L.f.add.toFixed(2) + '%');
     put('옵션 1%', '보스 피해 +1%p', F({ boss: L.f.boss + 1 }), '지금 ' + L.f.boss.toFixed(2) + '%');
     put('옵션 1%', '치명타 적중률 +1%p', V({ crit: L.v.crit + 1 }));
@@ -1402,12 +1405,10 @@ const Spec = (() => {
     const keys = ['ally', 'mark', 'grid', 'first', 'second', 'wing'];
     const S0 = a ? Combat.supportSetup(L.b, a).v : null;
     const shift = aa => { const S1 = Combat.supportSetup(L.b, aa).v, v = { ...L.v }; for (const k of keys) v[k] = (v[k] || 0) + (S1[k] - S0[k]); return v; };
-    const sp = L.f.special || 0, r = (1 + (sp + 100) * .04 / 100) / (1 + sp * .04 / 100);
-    put('특성', '특화 +100', { ...L.v, first: L.v.first * r, wing: L.v.wing * r }, '빛의 해방·해방의 날개 강화');
-    const prow = statOf(a, '기량');
-    if (prow > 0) put('특성', '기량 +100', { ...L.v, ally: L.v.ally + 100 * L.f.ally / prow }, '아군 공격력 강화 +' + (100 * L.f.ally / prow).toFixed(2) + '%');
-    items.push({ cat: '특성', name: '신속 +100', gain: null, note: '재사용 대기시간 −' + (100 * CDR).toFixed(2) + '%p · 버프 가동률이 오르면 효과가 커져요' });
-    put('옵션 1%', '기본 공격력 +1%', { ...L.v, base: L.v.base * 1.01 }, '공증 공격력 증가');
+    // 기준 단위: 기본 공격력 +1,000 (공증 공격력이 같이 오름)
+    const unit = full({ ...L.v, base: L.v.base + 1000 }) - base;
+    items.unit = { name: '기본 공격력 +1,000', gain: unit };
+    items.toAtk = g => g / unit * 1000;
     if (a?.ArkGrid?.Slots?.length) {
       for (const it of cores(a, (name, aa, need, x, p, next) => {
         const t = Grid.text(x), c = Grid.atkAt(t, p, true), n = Grid.atkAt(t, next, true);
@@ -1473,21 +1474,20 @@ function labHTML(){
     </section>`;
 }
 // 아크그리드 코어: 학습 때와 달라진 코어 안내와, 계산에 넣은 코어 효과 목록
-// 스펙업 효율 표: 상위 3개와 분류별 목록
+// 스펙업 효율: 공격력 기준으로 바꾼 한 줄 목록
 function specHTML(L){
   let list;
   try{list=Spec.list(L)}catch(e){console.warn(e);return ''}
-  if(!list.length)return '';
-  const unit=L.b.support?'%p':'%', sign=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(2)+unit;
-  const ranked=list.filter(x=>x.gain!=null).sort((a,b)=>b.gain-a.gain), peak=Math.max(1e-9,...ranked.map(x=>Math.abs(x.gain)));
-  const row=x=>'<div class="spec-row"><span class="spec-name">'+esc(x.name)+(x.note?'<small>'+esc(x.note)+'</small>':'')+'</span><b class="spec-val">'+(x.gain==null?'쿨 감소':sign(x.gain))+'</b>'+
-    (x.gain==null?'':'<span class="meter"><i style="width:'+Math.min(100,Math.abs(x.gain)/peak*100)+'%"></i></span>')+'</div>';
-  const cats=[...new Set(list.map(x=>x.cat))];
-  return '<div class="stripe"><h3>스펙업 효율</h3><small>'+(L.b.support?'풀 버프력 변화 · 딜러 공격력 110만':'한 바퀴 피해 변화')+'</small></div>'+
-    brief('지금 계산 세팅에서 한 가지만 올렸을 때 '+(L.b.support?'딜러가 받는 풀 버프력이 몇 %p':'한 바퀴 피해가 몇 %')+' 달라지는지 비교해요. 위 입력값을 바꾸면 같이 다시 계산돼요.')+
-    '<div class="band spec-top">'+ranked.slice(0,3).map((x,i)=>card((i+1)+'순위',sign(x.gain),esc(x.name))).join('')+'</div>'+
-    cats.map((c,i)=>box(c+' · '+list.filter(x=>x.cat===c).length+'개',list.filter(x=>x.cat===c).sort((a,b)=>(b.gain??-1e9)-(a.gain??-1e9)).map(row).join('')).replace('<details class="box">',i?'<details class="box">':'<details class="box" open>')).join('')+
-    brief('보석·코어·젬은 다음 한 단계 기준이에요. 신속과 가속 보석은 사용 횟수가 늘어야 피해가 올라서 쿨 감소만 보여줘요. 강화 비용(골드)은 아직 반영하지 않았어요.');
+  const u=list.unit;if(!u||!(u.gain>0))return '';
+  const sup=L.b.support, unit=sup?'%p':'%', sign=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(2)+unit, atk=x=>(Math.round(list.toAtk(x)/10)*10).toLocaleString('ko-KR',{signDisplay:'always'});
+  const rows=list.filter(x=>x.gain!=null&&Math.abs(x.gain)>=.005).sort((a,b)=>b.gain-a.gain);
+  const peak=Math.max(1e-9,...rows.map(x=>Math.abs(x.gain)));
+  const row=x=>'<div class="spec-row"><span class="spec-name">'+esc(x.name)+(x.note?'<small>'+esc(x.note)+'</small>':'')+'</span><span class="spec-val"><b>'+sign(x.gain)+'</b><small>'+(sup?'기본 공격력 ':'공격력 ')+atk(x.gain)+'</small></span><span class="meter"><i style="width:'+Math.min(100,Math.abs(x.gain)/peak*100)+'%"></i></span></div>';
+  return '<div class="stripe"><h3>스펙업 효율</h3><small>'+(sup?'풀 버프력 변화':'한 바퀴 피해 변화')+'</small></div>'+
+    '<p class="spec-unit">'+esc(u.name)+'당 '+(sup?'풀 버프력 ':'스킬 피해 ')+'<b>+'+u.gain.toFixed(3)+unit+'</b></p>'+
+    brief('항목마다 오르는 피해와, 같은 만큼 오르려면 필요한 '+(sup?'기본 공격력':'공격력')+'을 함께 보여줘요.')+
+    '<div class="spec-list">'+rows.map(row).join('')+'</div>'+
+    brief('보석·코어·젬은 다음 한 단계 기준이에요. 전투 특성은 포인트 한도(16)가 있어 장비로 더 올릴 수 없어서 뺐어요. 가속 보석은 사용 횟수가 늘어야 효과가 있어 표에서 뺐어요.');
 }
 function gridHTML(L){
   const g=L.f?.grid; if(!g||!g.cores.live.length)return '';

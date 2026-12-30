@@ -1684,7 +1684,12 @@ function dealer(a){
   const name=clean(x.Name),cf=c.conf[name]||{},t=flat(x.Tooltip);
   if(cf.hide||/초각성기/.test(t.slice(0,200)))continue;
   if(!(x.Level>1||/스킬 레벨 1 \(최대\)/.test(t)))continue;
-  const r=skill(c,x,name,cf);if(r&&r.hit>0)out.push(r);
+  const r=skill(c,x,name,cf);if(!(r&&r.hit>0))continue;
+  // 샤프 슈터: 화살 1발과, 한 대상에게 모두 맞은 경우(집중 사격 채용 시 5발, 아니면 3발)를 나눠 보여 준다
+  if(name==='샤프 슈터'){
+   const n=(x.Tripods||[]).some(t=>t.IsSelected&&clean(t.Name)==='집중 사격')?5:3;
+   for(const k of [n,1])out.push({...r,of:name,name:`${name} (${k}발)`,hit:r.hit*k,dps:r.dps&&r.dps*k,base:r.base*k});
+  }else out.push(r);
  }
  for(const [name,cf] of Object.entries(c.conf))if(cf.from&&c.styles[cf.style]){
   const x=(a.ArmorySkills||[]).find(s=>clean(s.Name)===cf.from);if(x){const r=skill(c,x,name,cf);if(r)out.push(r)}
@@ -1838,7 +1843,7 @@ function live(){
    if(s)v={sup:s,cls};
    else{
     const d=Expect.dealer(a),ref=byClass(cls);
-    const skills=d.skills.map((s,id)=>{const q=ref?.skills.find(x=>x.name===s.name);return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
+    const skills=d.skills.map((s,id)=>{const q=ref?.skills.find(x=>x.name===(s.of||s.name));return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
     if(skills.length)v={skills,ctx:d.ctx,cls,known:d.ctx.known};
    }
   }

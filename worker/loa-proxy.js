@@ -1,7 +1,8 @@
 // LOA lookup 중계 서버 (Cloudflare Worker)
 // - 로스트아크 API 키는 코드에 넣지 않고, Worker 설정의 비밀값 LOA_KEY에 저장합니다.
 // - https://ekaltsae.github.io 에서 온 요청만 받습니다.
-// - 바로가기 7명과, 그 7명의 원정대(같은 계정) 캐릭터만 조회할 수 있습니다.
+// - 캐릭터 조회는 누구나 검색할 수 있습니다. API 한도(분당 100회)를 지키려고 7명 외 이름은 분당 횟수를 제한합니다.
+// - 전투 분석·숙제 저장은 바로가기 7명, 업적 점수는 7명과 그 원정대만 됩니다.
 // - 업적 점수: 공식 전투정보실 페이지에서 캐릭터당 하루 1번 읽어 KV에 저장합니다.
 // - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
 //   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
@@ -46,6 +47,18 @@ async function cached(u, env, ttlSec) {
     if (mem.size > 300) mem.delete(mem.keys().next().value);
   }
   return v;
+}
+
+// 7명 외 이름을 새로 불러올 때만 셉니다(기억해 둔 응답은 세지 않음). 서버 인스턴스마다 따로 세는 대략적인 제한입니다.
+const GUEST_PER_IP = 24, GUEST_TOTAL = 60; // 1분 기준
+let win = { t: 0, total: 0, ip: new Map() };
+function guestOk(req) {
+  const now = Date.now();
+  if (now - win.t > 60000) win = { t: now, total: 0, ip: new Map() };
+  const ip = req.headers.get('CF-Connecting-IP') || 'x', n = win.ip.get(ip) || 0;
+  if (n >= GUEST_PER_IP || win.total >= GUEST_TOTAL) return false;
+  win.ip.set(ip, n + 1); win.total++;
+  return true;
 }
 
 async function allowed(name, env) {
@@ -279,9 +292,12 @@ export default {
 
     let name;
     try { name = decodeURIComponent(m[2]).normalize('NFC'); } catch (e) { return json({ error: 'path' }, 404); }
-    if (!(await allowed(name, env))) return json({ error: 'not_allowed' }, 403);
+    if (!/^[가-힣A-Za-z0-9]{1,16}$/.test(name)) return json({ error: 'name' }, 400);
+    const u = `${API}/${m[1]}/${encodeURIComponent(name)}${m[3] || ''}`, ttl = m[3] === '/profiles' ? 600 : 180;
+    const hit = mem.get(u);
+    if (!(hit && Date.now() - hit.t < ttl * 1000) && !CREW.includes(name) && !guestOk(req)) return json({ error: 'busy' }, 429);
 
-    const v = await cached(API + url.pathname, env, m[3] === '/profiles' ? 600 : 180);
+    const v = await cached(u, env, ttl);
     return new Response(v.body, {
       status: v.status,
       headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }

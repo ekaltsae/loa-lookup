@@ -3007,9 +3007,9 @@ footer .fmark{font-family:var(--num);font-weight:250;color:var(--ink)}
 .gemrow{border-top-color:var(--hair)}
 @media(max-width:640px){.big div:nth-child(2n){border-left:1px solid var(--hair)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(odd){border-left:0;margin-left:0}.stat:nth-child(n+3){border-top:1px solid var(--hair)}}
 
-/* 워드마크: 굵은 대문자 + LOA의 O를 그라디언트 고리로 */
+/* 워드마크: 굵은 대문자 + LOA의 O를 닫힌 그라디언트 고리로 */
 .wm{display:inline-flex;align-items:center;font-family:var(--num);font-weight:750;text-transform:uppercase;letter-spacing:.06em;line-height:1;white-space:nowrap}
-.wm-o{display:inline-block;width:.74em;height:.74em;margin:0 .08em 0 .06em;border-radius:50%;background:conic-gradient(from 210deg,var(--arc),var(--tide) 62%,rgba(23,191,175,0) 63%,rgba(23,191,175,0) 74%,var(--arc) 75%);-webkit-mask:radial-gradient(circle,transparent 49%,#000 50.5%);mask:radial-gradient(circle,transparent 49%,#000 50.5%);transform:translateY(-.01em)}
+.wm-o{display:inline-block;width:.74em;height:.74em;margin:0 .08em 0 .06em;border-radius:50%;background:conic-gradient(from 200deg,var(--arc),var(--tide) 50%,var(--arc));-webkit-mask:radial-gradient(circle,transparent 46%,#000 47.5%);mask:radial-gradient(circle,transparent 46%,#000 47.5%);transform:translateY(-.01em)}
 .wm-gap{display:inline-block;width:.34em}
 .logo{font-size:17px;letter-spacing:0}
 .logo .wm{letter-spacing:.08em}

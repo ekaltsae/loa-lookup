@@ -2,6 +2,7 @@
 // - 로스트아크 API 키는 코드에 넣지 않고, Worker 설정의 비밀값 LOA_KEY에 저장합니다.
 // - https://ekaltsae.github.io 에서 온 요청만 받습니다.
 // - 바로가기 7명과, 그 7명의 원정대(같은 계정) 캐릭터만 조회할 수 있습니다.
+// - 업적 점수: 공식 전투정보실 페이지에서 캐릭터당 하루 1번 읽어 KV에 저장합니다.
 // - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
 //   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
 
@@ -234,6 +235,33 @@ async function homework(req, env, url) {
   return json({ ok: true, created: !!p.created });
 }
 
+// 업적 점수: 공식 API에 없어 공식 전투정보실 페이지에서 점수·등급만 읽습니다. 캐릭터당 하루 1번만 읽고 KV에 저장합니다.
+const ACHV_TTL = 24 * 3600 * 1000;
+async function achv(req, env, url) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405);
+  let name;
+  try { name = decodeURIComponent(url.pathname.slice('/achv/'.length)).normalize('NFC'); } catch (e) { return json({ error: 'path' }, 404); }
+  if (!name || name.includes('/')) return json({ error: 'path' }, 404);
+  if (!(await allowed(name, env))) return json({ error: 'not_allowed' }, 403);
+  const key = 'achv:' + name;
+  let old = null;
+  try { old = env.REC ? JSON.parse((await env.REC.get(key)) || 'null') : null; } catch (e) {}
+  if (old && Date.now() - old.t < ACHV_TTL) return json(old);
+  try {
+    const r = await fetch('https://lostark.game.onstove.com/Profile/Character/' + encodeURIComponent(name), {
+      headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 (loa-lookup; daily cache)' }
+    });
+    const html = await r.text();
+    const m = html.match(/class="achievement"[\s\S]{0,800}?achievementgrade_(\d+)\.png[\s\S]{0,400}?class="title"[^>]*>\s*<font[^>]*>\s*([\d,]+)\s*<\/font>\s*<br\s*\/?>\s*<font[^>]*>\s*([^<]+?)\s*<\/font>/);
+    if (!r.ok || !m) return old ? json({ ...old, stale: true }) : json({ error: 'not_found' }, 404);
+    const v = { t: Date.now(), score: +m[2].replace(/,/g, ''), no: +m[1], grade: m[3] };
+    if (env.REC) await env.REC.put(key, JSON.stringify(v), { expirationTtl: 7 * 24 * 3600 });
+    return json(v);
+  } catch (e) {
+    return old ? json({ ...old, stale: true }) : json({ error: 'fetch' }, 502);
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -241,6 +269,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/fight/')) return fight(req, env, url);
     if (url.pathname === '/hw' || url.pathname.startsWith('/hw/')) return homework(req, env, url);
+    if (url.pathname.startsWith('/achv/')) return achv(req, env, url);
 
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!keyOf(env)) return json({ error: 'no_key' }, 500);

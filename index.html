@@ -168,7 +168,7 @@ body.compact .lede{display:none}
 .big .spd{display:block;font-size:12px;color:var(--mute);margin-top:6px;line-height:1.45}
 .lbl{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:6px}
 .big strong{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.04em;font-weight:400}
-.plist{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:28px 0 0;font-size:15px;padding-top:18px;border-top:1px solid var(--rule)}
+.pfoot{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 24px;flex-wrap:wrap;margin:28px 0 0;padding-top:18px;border-top:1px solid var(--rule)}.plist{display:grid;grid-template-columns:auto 1fr;gap:10px 22px;margin:0;font-size:15px}.achv{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--cobalt);background:var(--paper);box-shadow:var(--shadow);min-width:190px}.achv>div{display:flex;flex-direction:column;gap:2px;min-width:120px}.achv-k{font-size:12px;color:var(--mute)}.achv b{font-size:22px;line-height:1.1}.achv-g{font-size:13px;font-weight:700}.achv .meter{margin-top:5px;width:100%;height:5px;background:#dcdfef;border-radius:4px;overflow:hidden;display:block}.achv .meter i{display:block;height:100%;background:var(--cobalt)}.achv small{font-size:12px;color:var(--mute)}
 .plist dt{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.03em;padding-top:2px}.plist dd{margin:0}
 .pimg{position:relative;background:#16181d;border:1px solid var(--cobalt);box-shadow:var(--shadow);overflow:hidden;min-height:440px}
 .pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 15%}
@@ -185,7 +185,7 @@ body.compact .lede{display:none}
         <div><span class="lbl">공격 속도 · 추정</span><strong id="pAs"></strong><span class="spd" id="pAsN"></span></div>
         <div><span class="lbl">이동 속도 · 추정</span><strong id="pMs"></strong><span class="spd" id="pMsN"></span></div>
       </div>
-      <dl class="plist" id="pList"></dl>
+      <div class="pfoot"><dl class="plist" id="pList"></dl><div class="achv" id="pAch" hidden></div></div>
     </div>
     <div class="pimg"><img id="pImg" alt="캐릭터 모습"></div>
   </section>
@@ -675,6 +675,26 @@ function speedInfo(a) {
   }
   return r;
 }
+// 업적 점수: 중계 서버가 공식 전투정보실에서 하루 1번 읽은 점수와 등급
+const ACH_GRADES = [['백문이 불여일견', 0], ['박학다식', 15000], ['구도자의 길', 30000], ['삼라만상', 40000], ['천리안', 50000]];
+const achCache = new Map();
+async function loadAch(name) {
+  const box = $('pAch'); if (!box) return;
+  box.hidden = true; box.innerHTML = '';
+  if (localMode) return;
+  let v = achCache.get(name);
+  if (!v) {
+    try { const r = await fetch(PROXY + '/achv/' + encodeURIComponent(name), { headers: { accept: 'application/json' } }); v = r.ok ? await r.json() : null; } catch (e) { v = null; }
+    if (v) achCache.set(name, v);
+  }
+  if (current !== name || !v || !Number.isFinite(v.score)) return;
+  const i = ACH_GRADES.reduce((k, g, j) => v.score >= g[1] ? j : k, 0), next = ACH_GRADES[i + 1];
+  const lo = ACH_GRADES[i][1], pct = next ? Math.min(100, (v.score - lo) / (next[1] - lo) * 100) : 100;
+  const icon = 'https://cdn-lostark.game.onstove.com/efui_iconatlas/achievementgrade/achievementgrade_' + (v.no || i + 1) + '.png';
+  box.innerHTML = '<img src="' + icon + '" alt="" width="44" height="44" onerror="this.remove()"><div><span class="achv-k">업적</span><b>' + v.score.toLocaleString('ko-KR') + '</b><span class="achv-g">' + esc(v.grade || ACH_GRADES[i][0]) + '</span>' +
+    '<span class="meter"><i style="width:' + pct.toFixed(1) + '%"></i></span><small>' + (next ? esc(next[0]) + '까지 ' + (next[1] - v.score).toLocaleString('ko-KR') + '점' : '최고 등급') + '</small></div>';
+  box.hidden = false;
+}
 function show(name, d) {
   if(CREW.includes(name)&&!D)tab='dl';
   D = d; current = name; status('');
@@ -699,6 +719,7 @@ function show(name, d) {
     ['명예', P.HonorPoint]
   ].filter(([, v]) => v != null && v !== '');
   $('pList').innerHTML = info.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${fmt(v)}</dd>`).join('');
+  loadAch(P.CharacterName || name);
   const img = $('pImg');
   if (url(P.CharacterImage)) { img.src = P.CharacterImage; img.parentElement.hidden = false; } else img.parentElement.hidden = true;
   const order = ['공격력', '최대 생명력', '치명', '특화', '신속', '기량'];

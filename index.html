@@ -166,6 +166,27 @@ dialog input{width:100%;border:1px solid var(--line);border-radius:12px;padding:
 .drow{display:flex;gap:8px;margin-top:18px;align-items:center}.drow .sp{flex:1}
 .primary{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 18px;min-height:40px;font-weight:600}
 .kstate{font-size:13px;margin-top:10px}
+.dlhead{margin:0 0 4px}.dlsum{margin:14px 0 0}
+.stat .vs{display:block;font-size:12px;color:var(--mute);margin-top:2px}.stat .vs b{display:inline;font-size:inherit;font-weight:700}
+.up{color:light-dark(#2f9e44,#69db7c)}.down{color:light-dark(#e03131,#ff8787)}
+.chg{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.chg span{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--soft)}
+.chg .same{color:var(--mute)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) 96px;align-items:center;gap:12px;font-size:14px}
+.bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bt{height:10px;border-radius:6px;background:var(--soft);overflow:hidden}
+.bt i{display:block;height:100%;border-radius:6px;background:var(--acc)}
+.bp{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.bp .mute{font-size:12px}
+.cyc{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:16px;overflow:hidden;counter-reset:c}
+.cyc li{display:grid;grid-template-columns:28px 64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 16px;font-size:14px;border-top:1px solid var(--line);counter-increment:c}
+.cyc li:first-child{border-top:0}
+.cyc li::before{content:counter(c);color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.cyc li.st{background:var(--soft)}.cyc li.st .cn{color:var(--mute)}
+.ct{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}.cd{font-variant-numeric:tabular-nums;font-weight:600}
+.brow{display:flex;justify-content:space-between;gap:12px;align-items:center}.brow .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+.dlnote{margin:20px 0 0;line-height:1.6}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.bar .bt{grid-column:1/-1;grid-row:2}.cyc li{grid-template-columns:22px 52px minmax(0,1fr) auto;padding:9px 12px}}
 footer{border-top:1px solid var(--line);padding:24px 0 40px;font-size:13px;color:var(--mute)}
 </style>
 <dialog id="dlg">
@@ -298,9 +319,11 @@ function show(name, d) {
   document.title = `${P.CharacterName || name} · 로아 캐릭터 조회`;
 }
 
-const TABS = [['eq', '장비'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
+const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
 function renderTabs() {
-  $('tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${l}</button>`).join('');
+  const has = !!(D && D.armory && D.armory.ArmoryProfile && DEAL.chars[D.armory.ArmoryProfile.CharacterName]);
+  if (tab === 'dl' && !has) tab = 'eq';
+  $('tabs').innerHTML = TABS.filter(([k]) => k !== 'dl' || has).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${l}</button>`).join('');
 }
 
 function tipInfo(e) {
@@ -384,6 +407,205 @@ function generic(obj) {
   return h;
 }
 
+const DEAL = {"asOf":"2026-12-30","source":"LostHub","chars":{"왈왈":{"cls":"브레이커","server":"니나브","build":"권왕파천무331","note":"","banner":{"DPS":"13.87억","기대 데미지":"407.98억","딜사이클":"23.59억","아이템":"1,820.31","전투력":"17,621.32"},"f":{"atk":1261053,"crit":76.4,"critDmg":65.15,"spec":169.32,"prow":2.26,"ally":1.97,"cdr":3.8,"skillPow":13.44,"skillDmg":12.05,"add":5.01,"boss":6.5,"eng":1.75653,"engAtk":1.0173,"gems":{"권왕의 진격":{"lv":10,"c":24.0},"백렬권":{"lv":10,"c":24.0},"금강난격":{"lv":10,"c":24.0},"대지파쇄권":{"lv":14,"c":24.0},"연의붕권":{"lv":14,"c":26.0},"천기심권":{"lv":14,"d":44.0,"c":24.0},"파천섬광":{"lv":14,"d":44.0,"c":24.0},"권왕십이식":{"lv":1,"d":48.0,"c":24.0}}},"critBase":91.4,"critDmgBase":265.15,"multiBase":0,"meta":"캔슬로 단축 15.48s공속 37.0%","totals":{"반복 시":"2,358,842,638","사이클 DPS":"3,323,696,777","총 데미지":"822.54억","총 무력화":"8,301","총 시간":"24.75s"},"share":["권왕십이식 : 낙화 ×3 — 280.75억 (피해의 34.1%)","파천섬광 ×2 — 179.03억 (피해의 21.8%)","성운멸쇄권 — 124.34억 (피해의 15.1%)","권왕십이식 : 풍랑 ×3 — 118.83억 (피해의 14.4%)","천기심권 ×3 — 90.73억 (피해의 11.0%)","연의붕권 ×3 — 10.10억 (피해의 1.2%)","대지파쇄권 ×3 — 9.02억 (피해의 1.1%)","화상 (24틱 지속피해) — 3.36억 (피해의 0.4%)","금강난격 ×2 — 2.28억 (피해의 0.3%)","권왕의 진격 ×3 — 1.60억 (피해의 0.2%)","백렬권 — 1.50억 (피해의 0.2%)","비뢰격 ×3 — 1.00억 (피해의 0.1%)"],"steps":["0.00s|비뢰격||3209.97만|128|시전 0.66s","0.66s|연의붕권||3.61억|314|시전 1.32s","1.98s|금강난격||1.28억|260|시전 0.89s","2.86s|대지파쇄권||3.12억|407|시전 0.97s","3.83s|권왕의 진격||6708.55만|127|시전 0.42s","4.25s|권왕태세||||상태 0.57s","4.82s|천기심권||36.37억|248|시전 0.46s","5.28s|파천섬광||89.52억|487|시전 0.92s","6.20s|성운멸쇄권|풀차지|124.34억|316|시전 1.05s","7.25s|권왕십이식 : 낙화|즉시 사용|93.58억|487|시전 0.73s","7.98s|권왕십이식 : 풍랑|즉시 사용|39.75억|348|시전 0.87s","8.85s|비뢰격||3402.57만|128|시전 0.66s","9.51s|연의붕권||3.66억|314|시전 1.32s","10.83s|백렬권|풀홀딩|1.78억|319|시전 1.21s","12.04s|대지파쇄권||3.02억|407|시전 0.97s","13.00s|권왕의 진격||6708.55만|127|시전 0.42s","13.43s|권왕태세||||상태 0.57s","14.00s|천기심권||25.11억|248|시전 0.46s","14.45s|권왕십이식 : 낙화|즉시 사용|93.58억|487|시전 0.73s","15.18s|권왕십이식 : 풍랑|즉시 사용|39.61억|348|시전 0.87s","16.05s|비뢰격||3402.57만|128|시전 0.66s","16.71s|연의붕권||3.38억|314|시전 1.32s","18.03s|금강난격||1.28억|260|시전 0.89s","18.92s|대지파쇄권||3.16억|407|시전 0.97s","19.89s|권왕의 진격||6708.55만|127|시전 0.42s","20.31s|권왕태세||||상태 0.57s","20.88s|파천섬광||89.66억|487|시전 0.92s","21.80s|천기심권||30.24억|248|시전 0.46s","22.26s|권왕십이식 : 낙화|풀차지|93.72억|487|시전 1.17s","23.43s|권왕십이식 : 풍랑|풀차지|39.75억|348|시전 1.32s"]},"현범":{"cls":"건슬링어","server":"니나브","build":"피스메이커222","note":"LostHub 추천 사이클 '피스메이커222 사이클' (13개)","banner":{"DPS":"23.45억","기대 데미지":"609.14억","딜사이클":"5.39억","아이템":"1,818.43","전투력":"15,349.31"},"f":{"atk":1162574,"crit":76.4,"critDmg":53.9,"spec":8.04,"prow":47.84,"ally":41.86,"cdr":7.23,"skillPow":9.56,"skillDmg":10.99,"add":4.28,"boss":7.58,"eng":1.48659,"engAtk":1.0173,"gems":{"레인 오브 불릿":{"lv":10,"d":44.0},"샷건 연사":{"lv":14,"d":44.0,"c":24.0},"절멸의 탄환":{"lv":14,"d":48.0,"c":24.0},"마탄의 사수":{"lv":14,"d":48.0,"c":24.0},"포커스 샷":{"lv":14,"d":44.0,"c":24.0},"타겟 다운":{"lv":14,"d":44.0,"c":24.0}}},"critBase":100.4,"critDmgBase":253.9,"multiBase":414.55,"meta":"캔슬로 단축 2.79s공속 35.8%","totals":{"반복 시":"538,534,296","사이클 DPS":"4,207,499,347","총 데미지":"537.33억","총 무력화":"4,424","총 시간":"12.77s"},"share":["세븐 샷건 — 198.72억 (피해의 37.0%)","마탄의 사수 — 101.25억 (피해의 18.8%)","절멸의 탄환 — 100.58억 (피해의 18.7%)","샷건 연사 — 65.31억 (피해의 12.2%)","포커스 샷 — 40.21억 (피해의 7.5%)","레인 오브 불릿 — 22.85억 (피해의 4.3%)","최후의 만찬 ×4 — 5.50억 (피해의 1.0%)","화상 (13틱 지속피해) — 2.90억 (피해의 0.5%)"],"steps":["0.00s|세븐 샷건||199.16억|485|시전 1.63s","1.63s|최후의 만찬||1.37억|612|시전 0.78s","2.41s|마탄의 사수||101.70억|611|시전 1.60s","4.01s|최후의 만찬||1.60억|612|시전 0.78s","4.79s|절멸의 탄환||100.81억|275|시전 1.17s","5.95s|최후의 만찬||1.60억|612|시전 0.78s","6.74s|샷건 연사||65.54억|273|시전 1.56s","8.30s|최후의 만찬||1.60억|612|시전 0.78s","9.08s|라이플 스탠스로 변경||||상태 0.07s","9.15s|포커스 샷||40.66억|195|시전 1.81s","10.96s|핸드건 스탠스로 변경||||상태 0.07s","11.03s|레인 오브 불릿|풀홀딩|23.30억|136|시전 1.67s","12.70s|샷건 스탠스로 변경||||상태 0.07s"]},"위잉철컥끼얏호우":{"cls":"블래스터","server":"니나브","build":"포격 강화333","note":"","banner":{"DPS":"21.57억","기대 데미지":"637.18억","딜사이클":"34.08억","아이템":"1,820.00","전투력":"20,251.62"},"f":{"atk":1233346,"crit":62.09,"critDmg":65.15,"spec":131.25,"prow":16.57,"ally":14.5,"cdr":1.65,"skillPow":10.57,"skillDmg":20.16,"add":5.82,"boss":8.45,"eng":1.74542,"engAtk":1.0173,"gems":{"네이팜탄":{"lv":10,"c":27.0},"화염방사기":{"lv":10,"c":27.0},"공중 폭격":{"lv":14,"d":50.0,"c":27.0},"중력 폭발":{"lv":14,"d":50.0,"c":27.0},"미사일 폭격":{"lv":14,"d":50.0,"c":27.0},"에너지 필드":{"lv":10,"c":27.0},"포격 스킬":{"lv":1,"d":50.0,"c":27.0}}},"critBase":102.09,"critDmgBase":280.15,"multiBase":467.92,"meta":"캔슬로 단축 4.39s공속 15.3%","totals":{"반복 시":"3,408,085,352","사이클 DPS":"4,425,385,967","총 데미지":"1135.00억","총 무력화":"5,988","총 시간":"25.65s"},"share":["포격 : 집중포화 ×4 — 553.96억 (피해의 48.8%)","포격 : 스틸 레인 — 269.74억 (피해의 23.8%)","포격 : 에너지 포 ×2 — 111.64억 (피해의 9.8%)","포격 : 곡사포 ×2 — 59.07억 (피해의 5.2%)","미사일 폭격 ×2 — 40.15억 (피해의 3.5%)","공중 폭격 ×2 — 32.50억 (피해의 2.9%)","포격 : A.C.T ×2 — 26.82억 (피해의 2.4%)","중력 폭발 — 20.12억 (피해의 1.8%)","화염방사기 — 7.71억 (피해의 0.7%)","화상 (25틱 지속피해) — 6.09억 (피해의 0.5%)","네이팜탄 — 3.67억 (피해의 0.3%)","포탑 소환 — 2.17억 (피해의 0.2%)","전방 포격 — 1.37억 (피해의 0.1%)"],"steps":["0.00s|포탑 소환||2.17억|16|시전 0.50s","0.50s|공중 폭격||16.97억|79|시전 0.78s","1.28s|미사일 폭격||20.91억|90|시전 0.56s","1.83s|포격모드 진입||||상태 0.44s","2.27s|포격 : A.C.T||2477.08만|125|시전 0.00s","2.27s|포격모드 해제||||상태 0.51s","2.77s|포격모드 진입||||상태 0.44s","3.21s|포격 : A.C.T||17.31억|125|시전 0.00s","3.21s|포격 : 스틸 레인||269.99억|315|시전 0.86s","4.06s|포격 : 집중포화|풀홀딩|140.73억|484|시전 2.15s","6.22s|포격 : 곡사포||29.53억|348|시전 0.72s","6.94s|포격 : 집중포화|풀홀딩|140.98억|484|시전 2.15s","9.09s|포격 : 에너지 포|풀홀딩|56.32억|486|시전 1.77s","10.86s|포격모드 해제||||상태 0.51s","11.37s|전방 포격||1.37억|190|시전 0.70s","12.06s|중력 폭발||20.37억|333|시전 1.83s","13.89s|화염방사기||7.95억|304|시전 1.51s","15.39s|공중 폭격||16.01억|79|시전 0.78s","16.17s|미사일 폭격||19.49억|90|시전 0.56s","16.73s|네이팜탄||3.90억|511|시전 1.18s","17.91s|포격모드 진입||||상태 0.44s","18.34s|포격 : A.C.T||11.45억|125|시전 0.00s","18.34s|포격 : 집중포화|풀홀딩|132.97억|484|시전 2.15s","20.50s|포격 : 곡사포||29.53억|348|시전 0.72s","21.22s|포격 : 집중포화|풀홀딩|140.73억|484|시전 2.15s","23.37s|포격 : 에너지 포|풀홀딩|56.07억|486|시전 1.77s","25.14s|포격모드 해제||||상태 0.51s"]},"초구":{"cls":"발키리","server":"루페온","build":"해방자333","note":"","banner":{"아이템":"1,814.68","전투력":"13,990.97","풀 버프력":"+152.31%","보정 버프력":"+127.22%","상시 버프력":"+96.85%"},"f":{"atk":1097930,"crit":1.14,"critDmg":0,"spec":0.69,"prow":51.42,"ally":44.99,"cdr":35.04,"skillPow":0,"skillDmg":0,"add":0.16,"boss":0.21,"eng":1.9,"engAtk":1,"gems":{"안식의 비":{"lv":10,"c":24.0},"안식의 재":{"lv":10,"c":24.0},"진리의 선고":{"lv":12,"c":24.0},"구원의 터":{"lv":12,"c":24.0},"숭고한 맹세":{"lv":14,"d":44.0,"c":24.0},"구원의 은총":{"lv":14,"d":44.0,"c":24.0},"숭고한 도약":{"lv":14,"d":44.0,"c":24.0},"신앙 스킬":{"lv":1,"d":48.0}}},"support":true,"buffs":[{"g":"지원","skill":"빛의 지원","note":"상시","v":8.0,"kind":"피증합","always":true},{"g":"스킬 피해","skill":"빛의 지원","note":"상시","v":5.87,"kind":"스킬피해","always":true},{"g":"낙인","skill":"진리의 선고","note":"빛의 흔적 트라이포드 채용 시","v":14.71,"kind":"낙인","always":true},{"g":"공증1","skill":"숭고한 맹세","note":"버프 효율 트포 +10% 공유 적용 · 학습 시점 공격력 +499,191","v":45.38,"kind":"공증","always":true},{"g":"공증2","skill":"숭고한 도약","note":"버프 효율 트포 +10% 공유 적용 · 학습 시점 공격력 +499,191","v":45.38,"kind":"공증(공유)","always":true},{"g":"피증1","skill":"빛의 해방","note":"특화 32 반영","v":12.18,"kind":"피증합","always":false},{"g":"피증2","skill":"신의 증명","note":"","v":18.92,"kind":"피증합","always":false},{"g":"피증3","skill":"해방의 날개","note":"깨달음 · 특화 32 반영 · 이동속도 +8%","v":2.43,"kind":"피증합","always":true},{"g":"연마","skill":"가호","note":"45 포인트 · 보호 효과 상시 유지 가정","v":0.45,"kind":"연마","always":true},{"g":"아크그리드","skill":"낙인의 흔적","note":"받는 피해 증가 · 낙인 상시 유지 가정","v":0.5,"kind":"아크그리드","always":true}],"formula":"(1 + 낙인) × (1 + 공증) × (1 + 스킬 피해) × (1 + 피증 합) × (1 + 연마) × (1 + 아크그리드) − 1","stats":{"공격력":"1,110,357","낙인력":"47.16%","아공강":"50.89%","아피강":"9.28%","위력 지원":"3.28%","피해 지원":"2.14%","공속":"50.03%","이속":"42.03%"}},"1격은워로드님":{"cls":"워로드","server":"니나브","build":"전투 태세333","note":"","banner":{"DPS":"15.21억","기대 데미지":"215.90억","딜사이클":"15.00억","아이템":"1,807.18","전투력":"11,384.41"},"f":{"atk":941432,"crit":69.24,"critDmg":53.9,"spec":288.76,"prow":2.14,"ally":1.87,"cdr":8.09,"skillPow":13.7,"skillDmg":0.5,"add":3.79,"boss":4.65,"eng":1.47712,"engAtk":1.0173,"gems":{"방패 밀치기":{"lv":14,"d":44.0,"c":24.0},"리프 어택":{"lv":14,"d":44.0,"c":24.0},"가디언의 낙뢰":{"lv":14,"d":48.0,"c":24.0},"방패 돌진":{"lv":14,"d":44.0,"c":24.0},"방패 격동":{"lv":14,"d":44.0,"c":24.0},"넬라시아의 기운":{"lv":10,"c":24.0}}},"critBase":83.24,"critDmgBase":263.9,"multiBase":0,"meta":"대기 2.26s캔슬로 단축 4.44s공속 25.5%","totals":{"반복 시":"1,500,462,986","사이클 DPS":"3,304,405,599","총 데미지":"316.99억","총 무력화":"3,219","총 시간":"9.59s"},"share":["가디언의 낙뢰 — 99.85억 (피해의 31.5%)","실드 대시 — 87.67억 (피해의 27.7%)","리프 어택 ×2 — 49.67억 (피해의 15.7%)","방패 밀치기 ×2 — 29.53억 (피해의 9.3%)","방패 돌진 — 25.34억 (피해의 8.0%)","방패 격동 ×2 — 19.61억 (피해의 6.2%)","증오의 함성 — 3.65억 (피해의 1.2%)","화상 (9틱 지속피해) — 1.68억 (피해의 0.5%)"],"steps":["0.00s|암흑 수류탄||||즉시 사용 0.00s","0.00s|돌격||||이동 0.40s","0.40s|리프 어택||21.88억|249|시전 0.61s","1.01s|아드로핀 물약||||즉시 사용 0.00s","1.01s|증오의 함성||3.83억|82|시전 0.57s","1.58s|방어 태세||||상태 0.24s","1.82s|방패 격동||9.80억|273|시전 0.48s","2.30s|방패 밀치기||14.95억|567|시전 0.66s","2.96s|방패 돌진||25.53억|238|시전 0.64s","3.61s|실드 대시||87.86억|348|시전 0.75s","4.36s|가디언의 낙뢰||100.41억|373|시전 1.10s","5.46s|…대기||||대기 2.26s","7.72s|리프 어택||27.79억|249|시전 0.55s","8.27s|방패 밀치기||14.95억|567|시전 0.66s","8.93s|방패 격동||9.99억|273|시전 0.66s"]},"쿄뵤":{"cls":"호크아이","server":"니나브","build":"죽음의 습격111","note":"LostHub 추천 사이클에 미장착 스킬이 들어 있어, 장착한 스킬을 한 번씩 넣은 사이클로 계산했어요. 데들리 애로우·가이던스 애로우는 LostHub에 시전 시간이 없어 사이클 DPS는 비어 있어요.","banner":{"DPS":"18.25억","기대 데미지":"308.90억","아이템":"1,805.62","전투력":"12,044.87"},"f":{"atk":1008303,"crit":85.71,"critDmg":0,"spec":13.94,"prow":36.62,"ally":32.04,"cdr":10.24,"skillPow":11.12,"skillDmg":2.32,"add":3.55,"boss":4.65,"eng":1.84823,"engAtk":1.0102,"gems":{"샤프 슈터":{"lv":14,"d":44.0,"c":24.0},"차징 샷":{"lv":14,"d":44.0},"그림자 화살":{"lv":11,"c":24.0},"호크 샷":{"lv":14,"d":44.0,"c":24.0},"가이던스 애로우":{"lv":14,"d":44.0,"c":24.0},"스나이프":{"lv":14,"d":44.0,"c":24.0},"데들리 애로우":{"lv":1,"d":44.0}}},"critBase":85.71,"critDmgBase":360.0,"multiBase":0,"meta":"캔슬로 단축 3.21s공속 34.2%","totals":{"반복 시":"—","사이클 DPS":"—","총 데미지":"292.99억","총 무력화":"2,270","총 시간":"7.21s"},"share":["데들리 애로우 — 56.19억 (피해의 19.2%)","펜리르의 전령 — 52.57억 (피해의 17.9%)","스나이프 — 50.20억 (피해의 17.1%)","락온 — 42.35억 (피해의 14.5%)","가이던스 애로우 — 24.83억 (피해의 8.5%)","차징 샷 — 21.70억 (피해의 7.4%)","호크 샷 — 21.55억 (피해의 7.4%)","샤프 슈터 — 19.68억 (피해의 6.7%)","화상 (7틱 지속피해) — 1.20억 (피해의 0.4%)","그림자 화살 — 1.16억 (피해의 0.4%)","래피드 샷 — 1.06억 (피해의 0.4%)","이동 베기 — 4901.43만 (피해의 0.2%)"],"steps":["0.00s|락온||42.51억|228|시전 0.58s","0.58s|스나이프||50.37억|250|시전 1.06s","1.64s|차징 샷||21.87억|178|시전 0.50s","2.13s|호크 샷||21.55억|128|시전 0.86s","2.99s|샤프 슈터||19.68억|297|시전 0.73s","3.72s|데들리 애로우||56.19억|350|시전 0.00s","3.72s|가이던스 애로우||24.83억|435|시전 0.00s","3.72s|래피드 샷||1.23억|81|시전 0.85s","4.56s|그림자 화살||1.16억|82|시전 0.32s","4.89s|이동 베기||4901.43만|82|시전 0.43s","5.32s|펜리르의 전령|풀차지|53.11억|160|시전 1.90s"]}}};
+// ===== 딜 분석: 스펙 변화 역산 =====
+// 스냅샷(LostHub 기준일)의 스킬별 피해·사이클을 저장해 두고,
+// 지금 조회한 스펙과 스냅샷 시점 스펙의 '변화율'로 다시 계산합니다.
+const DC = (() => {
+  const strip = s => String(s == null ? '' : s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const tipText = t => {
+    let o; try { o = typeof t === 'string' ? JSON.parse(t) : t; } catch (e) { return strip(t); }
+    const out = []; const walk = v => { if (typeof v === 'string') out.push(strip(v)); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    walk(o); return out.filter(Boolean).join(' | ');
+  };
+  const num = s => { const n = parseFloat(String(s == null ? '' : s).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+  const pct = (text, re) => { const m = String(text).match(re); return m ? num(m[1]) : 0; };
+  const DMG_LV = [0, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48];
+  const CDR_LV = [0, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26];
+
+  // 아머리 → 스펙 요소
+  function factors(a) {
+    const f = { atk: 0, crit: 0, critDmg: 0, spec: 0, prow: 0, ally: 0, cdr: 0, skillPow: 0, skillDmg: 0, add: 0, boss: 0, eng: 1, engAtk: 1, gems: {} };
+    const stats = (a && a.ArmoryProfile && a.ArmoryProfile.Stats) || [];
+    const st = t => stats.find(s => s.Type === t) || {};
+    const tip = s => strip((s.Tooltip || []).join(' | '));
+    f.atk = num(st('공격력').Value);
+    f.crit = pct(tip(st('치명')), /치명타 적중률이 ([\d.]+)%/);
+    f.spec = pct(tip(st('특화')), /피해량이 ([\d.]+)% 증가/);
+    f.prow = pct(tip(st('기량')), /적에게 주는 피해가 ([\d.]+)%/);
+    f.ally = pct(tip(st('기량')), /아군 공격력 강화 효과가 ([\d.]+)%/);
+    f.cdr = pct(tip(st('신속')), /재사용 대기시간이 ([\d.]+)% 감소/);
+    ((a && a.ArmoryEquipment) || []).forEach(e => {
+      const t = tipText(e.Tooltip);
+      (t.match(/스킬 위력 \+([\d.]+)%/g) || []).forEach(x => f.skillPow += num(x.replace(/[^\d.]/g, '')));
+      (t.match(/스킬 피해 \+([\d.]+)%/g) || []).forEach(x => f.skillDmg += num(x.replace(/[^\d.]/g, '')));
+    });
+    (((a && a.ArkGrid) || {}).Effects || []).forEach(e => {
+      const t = strip(e.Tooltip) || strip(e.Name);
+      if (/^추가 피해/.test(strip(e.Name))) f.add += pct(t, /([\d.]+)%/);
+      else if (/^보스 피해/.test(strip(e.Name))) f.boss += pct(t, /([\d.]+)%/);
+    });
+    (((a && a.ArmoryEngraving) || {}).Effects || []).forEach(e => {
+      const d = strip(e.Description);
+      f.critDmg += pct(d, /치명타 피해량이 ([\d.]+)% 증가/);
+      f.crit += pct(d, /치명타 적중률이 (?:추가로 )?([\d.]+)% 증가/);
+      const atk = d.match(/공격력이 ([\d.]+)% 증가(?:하며)?\s*\(최대 (\d+)중첩\)/);
+      if (atk) f.engAtk *= 1 + num(atk[1]) * num(atk[2]) / 100;
+      else { const a2 = pct(d, /공격력이 ([\d.]+)% 증가/); if (a2) f.engAtk *= 1 + a2 / 100; }
+      if (!/치명타 피해량이/.test(d)) { const g = pct(d, /(?:주는 피해|피해량)(?:가|이) ([\d.]+)% 증가/); if (g) f.eng *= 1 + g / 100; }
+    });
+    ((a && a.ArmorySkills) || []).forEach(s => {
+      const g = {};
+      if (s.DamageGem) { const t = tipText(s.DamageGem.Tooltip); g.d = pct(t, /피해 슬롯 효과 \| 피해량 ([\d.]+)%/) || DMG_LV[num(s.DamageGem.Level)] || 0; }
+      if (s.HasteGem) { const t = tipText(s.HasteGem.Tooltip); g.c = pct(t, /가속 슬롯 효과 \| 재사용 대기시간 ([\d.]+)%/) || CDR_LV[num(s.HasteGem.Level)] || 0; }
+      g.lv = s.Level;
+      f.gems[s.Name] = g;
+    });
+    ['crit', 'critDmg', 'spec', 'prow', 'ally', 'cdr', 'skillPow', 'skillDmg', 'add', 'boss'].forEach(k => f[k] = Math.round(f[k] * 100) / 100);
+    f.eng = Math.round(f.eng * 1e5) / 1e5; f.engAtk = Math.round(f.engAtk * 1e5) / 1e5;
+    return f;
+  }
+
+  // LostHub 스킬 이름 → API 스킬 이름 (권왕십이식 : 낙화 → 권왕십이식)
+  const gemKey = (f, name) => {
+    if (f.gems[name]) return name;
+    // '포격 스킬'처럼 묶음 이름이면 '포격 : …' 스킬 전체에 적용
+    return Object.keys(f.gems).filter(n => name.startsWith(n) || (/ 스킬$/.test(n) && name.startsWith(n.replace(/ 스킬$/, '') + ' :')))
+      .sort((x, y) => y.length - x.length)[0] || '';
+  };
+  const gemOf = (f, name) => { const k = gemKey(f, name); return k ? f.gems[k] : {}; };
+  const critE = (c, cd, md) => { c = Math.max(0, Math.min(2, c / 100)); cd /= 100; md = md ? md / 100 : cd; return c <= 1 ? 1 + c * (cd - 1) : (2 - c) * cd + (c - 1) * md; };
+  const r1 = (x1, x0) => (1 + x1 / 100) / (1 + x0 / 100);
+
+  // 공통 배율(스킬 무관)과 항목별 변화
+  function global(b, now) {
+    const f0 = b.f, f1 = now;
+    const c0 = b.critBase, cd0 = b.critDmgBase, md0 = b.multiBase || 0;
+    const c1 = c0 + (f1.crit - f0.crit), cd1 = cd0 + (f1.critDmg - f0.critDmg), md1 = md0 ? md0 * cd1 / cd0 : 0;
+    const parts = [
+      ['공격력', f1.atk && f0.atk ? f1.atk / f0.atk : 1],
+      ['치명', critE(c1, cd1, md1) / critE(c0, cd0, md0)],
+      ['특화', r1(f1.spec, f0.spec)],
+      ['기량', r1(f1.prow, f0.prow)],
+      ['스킬 위력', r1(f1.skillPow, f0.skillPow)],
+      ['스킬 피해', r1(f1.skillDmg, f0.skillDmg)],
+      ['추가 피해', r1(f1.add, f0.add)],
+      ['보스 피해', r1(f1.boss, f0.boss)],
+      ['각인', (f1.eng / f0.eng) * (f1.engAtk / f0.engAtk)]
+    ];
+    const g = parts.reduce((p, x) => p * x[1], 1);
+    return { g, parts, crit: { c0, c1, cd0, cd1 } };
+  }
+
+  function skillRatio(b, now, name) {
+    const g0 = gemOf(b.f, name), g1 = gemOf(now, name);
+    const dmg = r1(g1.d || 0, g0.d || 0);
+    const cd = ((1 - now.cdr / 100) * (1 - (g1.c || 0) / 100)) / ((1 - b.f.cdr / 100) * (1 - (g0.c || 0) / 100));
+    return { dmg, cd };
+  }
+
+  const eok = s => { s = String(s || ''); if (/억/.test(s)) return num(s) * 1e8; if (/만/.test(s)) return num(s) * 1e4; return num(s); };
+  const fmtEok = v => !isFinite(v) || v <= 0 ? '—' : v >= 1e8 ? (v / 1e8).toFixed(2) + '억' : (v / 1e4).toFixed(0) + '만';
+
+  // 딜러: 사이클·딜지분 다시 계산
+  function dealer(b, now) {
+    const G = global(b, now);
+    const steps = b.steps.map(s => {
+      const [t, name, mode, dmg, stg, cast] = s.split('|');
+      const d0 = eok(dmg);
+      const r = d0 ? skillRatio(b, now, name) : { dmg: 1, cd: 1 };
+      return { t, name, mode, cast, d0, d1: d0 * G.g * r.dmg, cd: r.cd };
+    });
+    const D0 = steps.reduce((p, s) => p + s.d0, 0);
+    const D1 = steps.reduce((p, s) => p + s.d1, 0);
+    const R = D0 ? steps.reduce((p, s) => p + s.d0 * s.cd, 0) / D0 : 1;
+    const T0 = num(b.totals['총 시간']);
+    const share = b.share.map(x => {
+      const m = x.match(/^(.*?)(?: ×(\d+))? — ([\d.,]+(?:억|만)) \(피해의 ([\d.]+)%\)/);
+      if (!m) return null;
+      const name = m[1].trim(), dot = /^화상/.test(name);
+      const v0 = eok(m[3]);
+      const r = dot ? { dmg: 1, cd: R } : skillRatio(b, now, name);
+      return { name, n: m[2] ? +m[2] : 1, v0, p0: num(m[4]), v1: v0 * G.g * r.dmg / r.cd };
+    }).filter(Boolean);
+    const S1 = share.reduce((p, x) => p + x.v1, 0);
+    share.forEach(x => x.p1 = S1 ? x.v1 / S1 * 100 : 0);
+    share.sort((x, y) => y.p1 - x.p1);
+    const cyc0 = num(b.totals['사이클 DPS']), rep0 = num(b.totals['반복 시']);
+    const k = D0 ? (D1 / D0) / R : 1;
+    return { G, R, D0, D1, T0, T1: T0 * R, cyc0, cyc1: cyc0 * k, rep0, rep1: rep0 * k, steps, share };
+  }
+
+  // 서포터: 공증은 공격력·아군 공격력 강화(기량)에 비례
+  function support(b, now) {
+    const f0 = b.f;
+    const atkR = (f0.atk ? now.atk / f0.atk : 1) * r1(now.ally, f0.ally);
+    const buffs = b.buffs.map(x => ({ ...x, v1: /^공증/.test(x.kind) ? x.v * atkR : x.v }));
+    const calc = (list, key, onlyAlways) => {
+      const pick = k => list.filter(x => x.kind === k && (!onlyAlways || x.always)).reduce((p, x) => p + x[key], 0);
+      const atk = list.find(x => x.kind === '공증');
+      const terms = [pick('낙인'), atk ? atk[key] : 0, pick('스킬피해'), pick('피증합'), pick('연마'), pick('아크그리드')];
+      return (terms.reduce((p, x) => p * (1 + x / 100), 1) - 1) * 100;
+    };
+    return { atkR, buffs, full0: calc(b.buffs, 'v', false), full1: calc(buffs, 'v1', false), alw0: calc(b.buffs, 'v', true), alw1: calc(buffs, 'v1', true) };
+  }
+
+  return { factors, global, dealer, support, gemOf, gemKey, fmtEok, num };
+})();
+
+// ===== 딜 분석 탭 =====
+const sgn = (x, d = 1) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d);
+const pctChg = r => sgn((r - 1) * 100) + '%';
+function dealChanges(b, now, names) {
+  const out = [];
+  const G = DC.global(b, now);
+  G.parts.forEach(([k, r]) => { if (Math.abs(r - 1) > 0.0005) out.push(`${k} ${pctChg(r)}`); });
+  if (Math.abs(now.cdr - b.f.cdr) > 0.005) out.push(`신속 쿨감 ${b.f.cdr}% → ${now.cdr}%`);
+  const seen = new Set();
+  names.forEach(n0 => {
+    const n = DC.gemKey(b.f, n0) || DC.gemKey(now, n0) || n0;
+    if (seen.has(n)) return; seen.add(n);
+    const g0 = DC.gemOf(b.f, n0), g1 = DC.gemOf(now, n0);
+    if ((g0.d || 0) !== (g1.d || 0)) out.push(`${n} 피해 보석 ${g0.d || 0}% → ${g1.d || 0}%`);
+    if ((g0.c || 0) !== (g1.c || 0)) out.push(`${n} 쿨감 보석 ${g0.c || 0}% → ${g1.c || 0}%`);
+  });
+  return out;
+}
+const vsLine = (v1, v0) => v0 > 0 && isFinite(v1) ? `학습 시점 ${DC.fmtEok(v0)}${Math.abs(v1 / v0 - 1) > 0.0005 ? ` · <b class="${v1 >= v0 ? 'up' : 'down'}">${pctChg(v1 / v0)}</b>` : ''}` : '학습 시점 값 없음';
+const NOTE = '<p class="mute small dlnote">반영: 공격력 · 치명(치적·치피) · 특화 · 기량 · 스킬 위력 · 스킬 피해 · 추가 피해 · 보스 피해 · 각인 · 스킬별 보석 · 신속 쿨감. 반영 안 함: 스킬 레벨·트라이포드·룬 변경, 아크패시브 노드 변경, 사이클 순서 변경. 학습 시점과 지금 스펙의 변화율로 다시 계산한 추정치예요.</p>';
+
+function dealPanel() {
+  const P = D.armory.ArmoryProfile || {};
+  const b = DEAL.chars[P.CharacterName];
+  if (!b) return '<p class="empty">딜 분석은 바로가기 6명만 볼 수 있어요.</p>';
+  const now = DC.factors(D.armory);
+  const head = `<p class="mute small dlhead">기준: LostHub · ${esc(DEAL.asOf)} 학습${b.build ? ' · ' + esc(b.build) : ''}</p>${b.note ? `<p class="mute small dlhead">${esc(b.note)}</p>` : ''}`;
+
+  if (b.support) {
+    const s = DC.support(b, now);
+    const chg = Math.abs(s.atkR - 1) > 0.0005 ? [`공증 ${pctChg(s.atkR)} (공격력·아군 공격력 강화)`] : [];
+    const box = (l, v1, v0) => `<div class="stat"><span class="lbl">${l}</span><b>+${v1.toFixed(2)}%</b><span class="vs">학습 시점 +${v0.toFixed(2)}%${Math.abs(v1 - v0) > 0.005 ? ` · <b class="${v1 >= v0 ? 'up' : 'down'}">${sgn(v1 - v0, 2)}%p</b>` : ''}</span></div>`;
+    return head + `<div class="stats dlsum">${box('풀 버프력', s.full1, s.full0)}${box('상시 버프력', s.alw1, s.alw0)}</div>`
+      + `<div class="chg">${chg.length ? chg.map(c => `<span>${esc(c)}</span>`).join('') : '<span class="same">학습 시점과 스펙이 같아요</span>'}</div>`
+      + `<div class="sec">버프 구성</div><div class="list">${s.buffs.map(x => `<div class="row brow"><div><b>${esc(x.g)}</b> <span>${esc(x.skill)}</span>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div><b class="v">+${x.v1.toFixed(2)}%</b></div>`).join('')}</div>`
+      + `<p class="mute small dlnote">풀 버프력 = ${esc(b.formula)}. 상시 버프력은 피증1·피증2를 뺀 값이에요. 지금 스펙에서는 공증만 공격력·기량(아군 공격력 강화) 변화율로 다시 계산해요. 나머지 버프는 학습 시점 값 그대로예요.</p>`;
+  }
+
+  const r = DC.dealer(b, now);
+  const names = [...new Set(r.share.map(x => x.name).filter(n => !/^화상/.test(n)))];
+  const chg = dealChanges(b, now, names);
+  const box = (l, v1, v0, extra) => `<div class="stat"><span class="lbl">${l}</span><b>${v1 > 0 ? DC.fmtEok(v1) : '—'}</b><span class="vs">${v0 > 0 ? vsLine(v1, v0) : (extra || '')}</span></div>`;
+  const sum = `<div class="stats dlsum">${box('사이클 DPS', r.cyc1, r.cyc0, 'LostHub에서 계산 안 됨')}${box('반복 시 DPS', r.rep1, r.rep0, 'LostHub에서 계산 안 됨')}`
+    + `<div class="stat"><span class="lbl">사이클 길이</span><b>${r.T1.toFixed(2)}s</b><span class="vs">학습 시점 ${r.T0.toFixed(2)}s</span></div>`
+    + `<div class="stat"><span class="lbl">한 바퀴 총 피해</span><b>${DC.fmtEok(r.D1)}</b><span class="vs">${vsLine(r.D1, r.D0)}</span></div></div>`;
+  const chgH = `<div class="chg">${chg.length ? chg.map(c => `<span>${esc(c)}</span>`).join('') : '<span class="same">학습 시점과 스펙이 같아요</span>'}</div>`;
+  const top = Math.max(...r.share.map(x => x.p1), 1);
+  const shareH = `<div class="sec">딜 지분 · 한 바퀴 기준</div><div class="bars">${r.share.map(x => `<div class="bar"><span class="bn">${esc(x.name)}${x.n > 1 ? ` <span class="mute">×${x.n}</span>` : ''}</span><span class="bt"><i style="width:${(x.p1 / top * 100).toFixed(1)}%"></i></span><span class="bp"><b>${x.p1.toFixed(1)}%</b>${Math.abs(x.p1 - x.p0) >= 0.05 ? `<span class="mute"> 학습 ${x.p0.toFixed(1)}</span>` : ''}</span></div>`).join('')}</div>`;
+  const tk = r.T0 ? r.T1 / r.T0 : 1;
+  const cycH = `<div class="sec">딜 사이클 · 순서대로</div><ol class="cyc">${r.steps.map(s => `<li class="${s.d0 ? '' : 'st'}"><span class="ct">${(DC.num(s.t) * tk).toFixed(2)}s</span><span class="cn">${esc(s.name)}${s.mode ? ` <span class="mute small">${esc(s.mode)}</span>` : ''}</span><span class="cd">${s.d0 ? DC.fmtEok(s.d1) : `<span class="mute small">${esc(s.cast || '')}</span>`}</span></li>`).join('')}</ol>`;
+  return head + sum + chgH + shareH + cycH + NOTE;
+}
+
 const empty = '<p class="empty">이 캐릭터는 해당 정보가 없어요.</p>';
 const PANELS = {
   eq() {
@@ -421,6 +643,7 @@ const PANELS = {
     return servers.map(sv => `<div class="sec">${esc(sv)} · ${list.filter(c => c.ServerName === sv).length}캐릭터</div><div class="list">${list.filter(c => c.ServerName === sv).map(c =>
       `<button class="sib${c.CharacterName === current ? ' me' : ''}" type="button" data-n="${esc(c.CharacterName)}"><span><b>${esc(c.CharacterName)}</b> <span class="mute small">${esc(c.CharacterClassName)} · Lv.${esc(c.CharacterLevel)}</span></span><span class="lv">${esc(c.ItemAvgLevel)}</span></button>`).join('')}</div>`).join('');
   },
+  dl: () => dealPanel(),
   raw() { return `<button class="ghost copy" type="button" id="cp">복사</button><p class="mute small">API가 돌려준 데이터 그대로예요.</p><pre id="rawpre"></pre>`; }
 };
 function renderPanel() {

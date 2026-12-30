@@ -72,11 +72,12 @@ const PROMPT = `이 이미지는 게임 로스트아크의 '전투 분석기' �
   "role": "support" (맨 위 첫 칸 이름이 '조력 피해량'이면) 또는 "dealer",
   "total_damage": "맨 위 첫 칸 아래쪽 작은 숫자 그대로 (예: 2,257,587,687,670)",
   "dps": "'초당 피해량' 또는 '초당 조력 피해량' 값 그대로 (예: 64.31억)",
-  "metrics": [ {"label": "항목 이름 그대로", "value": "값 그대로"} ],
+  "cards": [ {"label": "맨 위 큰 칸의 이름 그대로 (예: 낙인 유효율)", "value": "그 칸의 큰 값 그대로 (예: 99.97%)"} ],
+  "metrics": [ {"label": "추가 정보 목록의 항목 이름 그대로", "value": "값 그대로"} ],
   "skills": [ {"name": "표의 스킬 이름", "damage": "피해량 칸 그대로", "share": "피해량 지분 칸 그대로", "casts": "사용 횟수 칸 그대로", "cooldown_ratio": "쿨타임 비율 칸 그대로", "crit": "치명타 적중률 칸 그대로"} ],
   "assists": [ {"name": "표의 스킬 이름", "assist_damage": "조력 피해량 칸 그대로", "assist_share": "조력 피해량 지분 칸 그대로", "heal_share": "파티 회복 지분 칸 그대로", "shield_share": "피해 감소 지분 칸 그대로"} ]
 }
-규칙: metrics에는 '종합' 화면의 맨 위 큰 칸(첫 칸 제외)과 '추가 정보' 목록만 넣으세요. '공격'·'지원' 표의 칸 값은 metrics에 넣지 마세요.
+규칙: cards에는 '종합' 화면 맨 위 큰 칸 4개를 왼쪽부터 모두 넣으세요. metrics에는 '종합' 화면의 '추가 정보' 목록만 넣으세요. '공격'·'지원' 표의 칸 값은 metrics에 넣지 마세요.
 skills에는 '공격' 표의 줄을, 그리고 '지원' 표에 '사용 횟수' 칸이 있으면 그 줄의 이름과 casts만 넣으세요. assists에는 '지원' 표의 줄을 넣으세요.
 화면에 없는 값은 null 또는 빈 배열로 두고 지어내지 마세요. '-'는 null입니다. 표의 줄은 위에서부터 보이는 순서대로 전부 읽으세요.`;
 
@@ -107,7 +108,7 @@ function clean(o) {
     recorded_at: String(o.recorded_at || '').slice(0, 30),
     role: o.role === 'support' ? 'support' : 'dealer',
     duration_s: dur(o.duration) ?? num(o.duration_s), total_damage: num(o.total_damage), dps: num(o.dps),
-    metrics: (Array.isArray(o.metrics) ? o.metrics : []).slice(0, 40).map(m => ({ label: String(m && m.label || '').slice(0, 40), value: num(m && m.value) })).filter(m => m.label && m.value != null),
+    metrics: [...(Array.isArray(o.cards) ? o.cards.slice(1) : []), ...(Array.isArray(o.metrics) ? o.metrics : [])].slice(0, 40).map(m => ({ label: String(m && m.label || '').slice(0, 40), value: num(m && m.value) })).filter(m => m.label && m.value != null),
     skills: (Array.isArray(o.skills) ? o.skills : []).slice(0, 40).map(k => ({
       name: String(k && k.name || '').slice(0, 40), damage: num(k && k.damage), share: num(k && k.share), casts: num(k && k.casts),
       cooldown_ratio: num(k && k.cooldown_ratio), crit: num(k && k.crit), head: num(k && k.head), back: num(k && k.back)

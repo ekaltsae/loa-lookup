@@ -1517,8 +1517,8 @@ const S={
  '포격 : 집중포화':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
  '포격 : 에너지 포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
  '포격 : 곡사포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'일반',style:'포격 강화'}},
-워로드:{'방패 돌진':{w:[4]},'풀배럴 캐넌':{w:[0,1]}},
-호크아이:{'차징 샷':{w:[0,0,1]},'가이던스 애로우':{w:[4]},'스나이프':{w:[1,0]},'락온':{w:[3]},'스파이럴 애로우':{w:[1,15]},'펜리르의 전령':{w:[1,0]}}
+워로드:{'전장의 방패':{noCd:1},'방패 돌진':{w:[4]},'풀배럴 캐넌':{w:[0,1]}},
+호크아이:{'데들리 애로우':{noCd:1},'차징 샷':{w:[0,0,1]},'가이던스 애로우':{w:[4]},'스나이프':{w:[1,0]},'락온':{w:[3]},'스파이럴 애로우':{w:[1,15]},'펜리르의 전령':{w:[1,0]}}
 };
 pick(S.건슬링어,'세븐 샷건,마탄의 사수,절멸의 탄환,샷건 연사,최후의 만찬',SHOT);
 pick(S.건슬링어,'불스 아이,포커스 샷,타겟 다운,대재앙,퍼펙트 샷',RIFLE);
@@ -1668,7 +1668,7 @@ function skill(c,x,name,cf){
  const hit=base*parts.reduce((m,[,v])=>m*v,1)*c.G*critF*K*fit;
  // 재사용 대기시간: (기본 − 트라이포드) × 가속 보석 × 신속 − 코어
  let cool=null;
- if(own){
+ if(own&&!cf.noCd){ // 게이지·화살을 모아 쓰는 스킬은 쿨타임으로 DPS를 낼 수 없다
   const s=title+' '+all.slice(0,260),ch=s.match(/충전 시간 ([\d.]+) ?초/),mm=s.match(/재사용 대기시간 (?:(\d+) ?분)? ?(?:(\d+) ?초)?/);
   cool=ch?+ch[1]:mm?(+(mm[1]||0))*60+(+(mm[2]||0)):0;
   for(const [n,t] of tri){if(/주먹 회수/.test(n)||/적중 시[^.]*재사용/.test(t))continue;
@@ -1919,7 +1919,7 @@ function render(){
   <div class="lb-chart">
    <div class="lb-tools"><div class="lb-mode">${switcher}</div>${range?'<span><i></i> 평균　<b></b> 95% 예측구간</span>':''}</div>
    ${cpRow}${bar}
-   <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''} —는 재사용 대기시간이 없는 스킬이에요.</p>
+   <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''} —는 재사용 대기시간으로 DPS를 낼 수 없는 스킬이에요.</p>
    ${formula(p,who)}
   </div>
  </div>`;
@@ -3074,8 +3074,8 @@ const GearView=(()=>{
   const body=[...groups].sort(([a,x],[b,y])=>pos(x?.name||a)-pos(y?.name||b)).map(([k,g])=>{
    if(!g)return `<div class="go"><span class="go-n">${esc(k)}</span></div>`;
    const chip=x=>`<b class="${x.tier}">${fmtv(x.v,g.pct)}</b>`;
-   const one=g.rolls.length===1,sum=g.rolls.reduce((s,x)=>s+x.v,0);
-   return `<div class="go${one?'':' multi'}"><span class="go-n">${esc(g.name)}</span>${one?'':`<span class="go-r">${g.rolls.map(chip).join('')}</span>`}<span class="go-t">${one?chip(g.rolls[0]):fmtv(sum,g.pct)}</span></div>`;
+   const sum=g.rolls.reduce((s,x)=>s+x.v,0);
+   return `<div class="go multi"><span class="go-n">${esc(g.name)}</span><span class="go-r">${g.rolls.map(chip).join('')}</span><span class="go-t">${fmtv(sum,g.pct)}</span></div>`;
   }).join('');
   return `<div class="gear-opts opt-${key}"><h4>${OPT_TITLE[key]||''}</h4>${body||'<div class="go"><span class="go-n">없음</span></div>'}</div>`;
  }
@@ -3095,7 +3095,7 @@ const GearView=(()=>{
   const avg=xs.length?fixed(xs.reduce((s,x)=>s+x.rank,0)/xs.length,2).replace(/\.?0+$/,''):'—';
   return `<section class="gear-card ${acc?'acc':''}"><header><h3>${acc?'악세':'장비'}</h3><span>${acc?'위상':'재련'} 평균 ${!acc&&xs.length?'+':''}${avg}</span></header>
    <div class="gear-controls"><label><input type="checkbox" data-gopt="base">기본 효과 · ${acc?'위상':'재련'}</label><label><input type="checkbox" data-gopt="polish" checked>연마</label>${acc?'<label><input type="checkbox" data-gopt="magic" checked>마력 주입</label>':''}</div>
-   <div class="gear-legend" aria-label="수치 색은 옵션 등급이에요"><span>등급</span><b class="t1">하</b><b class="t2">중</b><b class="t3">상</b><b class="t4">최상</b><span class="go-sum">굵은 검정은 합계</span></div>
+   <div class="gear-legend" aria-label="수치 색은 옵션 등급이에요"><span>등급</span><b class="t1">하</b><b class="t2">중</b><b class="t3">상</b><b class="t4">최상</b><span class="go-sum">오른쪽 검정은 합계</span></div>
    ${xs.map(x=>row(x,acc)).join('')||'<p class="empty">장착 정보가 없어요.</p>'}
   </section>`;
  }
@@ -3796,7 +3796,6 @@ body:not(.compact):not(.local) .crew button{padding:9px 16px;white-space:nowrap}
 .go-t{flex:0 0 auto;margin-left:auto;min-width:68px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .go.multi .go-t{margin-left:0}
 .gear-opts b,.gear-legend b{display:inline-block;padding:1px 6px;border-radius:5px;font-size:12.5px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap;background:#eef1f6;color:#3d485c}
-.go-t b{font-size:14px}
 .gear-opts .t1,.gear-legend .t1{background:#e6f5ee;color:#17694f}
 .gear-opts .t2,.gear-legend .t2{background:#e5f0fc;color:#1f5c99}
 .gear-opts .t3,.gear-legend .t3{background:#f2e8fb;color:#7431a3}

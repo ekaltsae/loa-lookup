@@ -469,6 +469,38 @@ body.local .crew button[aria-current=true]{box-shadow:none}
 @media(max-width:365px){.ark-cards.stats-grid{grid-template-columns:1fr}}
 
 .ark-item,.ark summary,.syn-tools input{scroll-margin-top:128px}
+
+.coach{border:1px solid var(--ink);box-shadow:var(--shadow-s);background:var(--paper);margin:14px 0 22px;font-size:14px;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+.coach-top{display:flex;gap:16px;background:var(--aqua);align-items:center;padding:18px 20px}
+.coach-grade{display:grid;place-items:center;background:var(--ink);color:white;border-radius:12px;min-width:60px;height:60px;flex:none;font-size:27px;font-weight:bold}
+.coach-top small{font-size:13px;font-weight:600}
+.coach-top h3{font-size:clamp(18px,2vw,23px);margin:0;letter-spacing:-.04em}
+.coach-help{background:var(--butter);padding:14px 20px;margin:0}
+.coach-bars{display:grid;grid-template-columns:1fr 1fr;gap:12px 26px;padding:16px 20px}
+.coach-bar{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.coach-bar span:first-child{font-weight:bold}
+.coach-bar meter{grid-column:1/-1;width:100%;height:9px;appearance:none;border:0;background:var(--soft);border-radius:5px;overflow:hidden}
+.coach-bar meter::-webkit-meter-bar{border:0;background:var(--soft);height:9px}
+.coach-bar meter::-webkit-meter-optimum-value{background:var(--ink)}
+.coach-bar meter::-moz-meter-bar{background:var(--ink)}
+.coach-note,.coach details{border-top:1px solid #d2d2de;padding:12px 20px}
+.coach-note{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.coach-note span{color:#313661}
+.coach details{font-size:13px;color:var(--mute)}
+.coach summary{cursor:pointer;font-weight:600}
+#coachResult,.fform{scroll-margin-top:132px}
+#coachResult:focus{outline:none}
+.coach-warning{color:#802c28;padding:14px;background:var(--blush)}
+@media(max-width:650px){
+ .coach-bars{grid-template-columns:1fr;padding:12px}
+ .coach-note{grid-template-columns:1fr;gap:1px;padding:10px 12px}
+ .coach-top{gap:12px;padding:14px 12px}
+ .coach-grade{min-width:48px;height:48px;font-size:21px}
+ .fform .fin{font-size:16px}
+ .fform .ftable.edit.sk{overflow-x:auto}
+ .fform .ftable.edit.sk .fr{min-width:570px;grid-template-columns:1.7fr 1.25fr .72fr .65fr .68fr 30px}
+ .ftable:not(.edit) .fr{overflow-wrap:anywhere}
+}
 </style>
 <script>
 {
@@ -1537,6 +1569,116 @@ const Ark=(()=>{
   return {grid,passive,synergy,hide};
 })();
 
+// A personal feedback rubric, computed locally. Missing fields are not zeroes.
+const Coach=(()=>{
+  const fixed=x=>Number(x).toFixed(1);
+  const pct=x=>fixed(x)+'%';
+  const finite=x=>typeof x==='number'&&Number.isFinite(x);
+  const positive=x=>finite(x)&&x>0;
+  const titleMap={낙인:'낙인',공증:'공증',피증1:'피해 증가 I',피증2:'피해 증가 II'};
+  const tips={
+    브레이커:'권왕태세마다 낙화와 풍랑을 모두 썼는지, 천기심권과 연의붕권을 기다린 구간이 있었는지 확인하세요.',
+    건슬링어:'샷건과 라이플 전환 직후 주력기를 쓸 수 있도록 보스가 멈추는 구간에 맞춰 보세요.',
+    블래스터:'포격 모드 진입 후 집중포화와 에너지 포를 끝까지 맞힐 수 있는 구간을 확인하세요.',
+    워로드:'방어 태세와 실드를 유지한 구간에 주력기 사용을 맞춰 보세요.',
+    호크아이:'죽음의 습격 효과가 유지되는 동안 주력기를 얼마나 넣었는지 확인하세요.'
+  };
+  function issues(r){
+    const err=new Set(),seen=new Set();
+    if(r.duration_s!=null&&!positive(r.duration_s))err.add('전투 시간은 0초보다 길어야 해요.');
+    if(r.downtime!=null&&(!finite(r.downtime)||r.downtime<0||r.downtime>=(r.duration_s||0)&&r.downtime>0))err.add('공격 불가 시간은 0초 이상, 전투 시간 미만으로 입력하세요.');
+    if(r.repeat!=null&&!positive(r.repeat))err.add('반복 간격은 0보다 커야 해요.');
+    if([r.total_damage,r.dps].some(n=>n!=null&&(!finite(n)||n<0)))err.add('피해량과 DPS를 확인하세요.');
+    for(const s of r.skills||[]){
+      if(seen.has(nkey(s.name)))err.add('중복된 스킬 이름을 확인하세요.');
+      seen.add(nkey(s.name));
+      if(s.casts!=null&&(!Number.isInteger(s.casts)||s.casts<0))err.add('사용 횟수는 0 이상의 정수로 입력하세요.');
+      if(s.share!=null&&(!finite(s.share)||s.share<0||s.share>100))err.add('스킬 지분은 0~100% 범위로 입력하세요.');
+      if(s.damage!=null&&(!finite(s.damage)||s.damage<0))err.add('스킬 피해량을 확인하세요.');
+      
+    }
+    if((r.skills||[]).reduce((n,s)=>n+(s.share||0),0)>102)err.add('스킬 지분 합계가 102%를 넘어요. 중복 행이나 소수점을 확인하세요.');
+    if((r.metrics||[]).some(m=>/가동|유효/.test(m.label)&&m.value!=null&&(!finite(m.value)||m.value<0||m.value>100)))err.add('가동률과 유효율은 0~100% 범위로 입력하세요.');
+    return [...err];
+  }
+  function review(r,c,b){
+    const sup=c.support, notes=[],bars=[];
+    const add=(label,t)=>notes.push([label,t]);
+    const name=sup?'기본 버프':'사이클';
+    let score=null,reason='',info='';
+    if(sup){
+      const u=c.uptime;
+      for(const [key,v] of Object.entries(u))if(v!=null)bars.push([titleMap[key],v,pct(v)]);
+      const core=['낙인','공증'],missing=core.filter(k=>u[k]==null);
+      if(missing.length)reason=missing.join('·')+' 가동률이 필요해요. 유효율은 점수에서 제외하니 지표명을 확인하세요.';
+      else{
+        score=(u.낙인+u.공증)/2;
+        const top=u.낙인>=u.공증?'낙인':'공증',low=top==='낙인'?'공증':'낙인';
+        if(u[top]>=90)add('잘한 점',top+'을 '+pct(u[top])+' 유지했어요.');
+        if(u[low]<100)add('다음 목표',low+' '+pct(u[low])+' → '+pct(Math.min(100,u[low]+5))+'. '+(low==='낙인'?'진리의 선고 적중 후 빛의 흔적이 끝나기 전에 갱신해 보세요.':'숭고한 맹세와 도약의 공증 시간이 겹치거나 비는 구간을 확인하세요.'));
+        else add('다음 목표','낙인과 공증을 모두 유지했어요. 이제 파티 주력기와 빛의 해방 타이밍을 맞춰 보세요.');
+      }
+      if(c.ratio!=null)add('버프 기여 추정','네 지표를 반영한 딜러 피해 증가량은 '+pct(c.real)+'로, 모든 버프가 유지될 때 증가량의 '+pct(c.ratio)+'입니다. 피해 증가 I·II는 딜 집중 구간에 맞춰 확인하세요.');
+      else if(!missing.length)add('추가 분석','피해 증가 I·II까지 입력하면 네 가지 버프를 함께 비교할 수 있어요.');
+      if(positive(r.dps))add('조력 기록','초당 조력 피해 '+eokS(r.dps)+'. 파티원의 화력과 딜 집중 구간에 영향을 받으므로 점수에서는 제외했어요.');
+      info='낙인과 공증의 가동률을 같은 비중으로 평균합니다. 피해 증가 I·II는 별도 표시합니다. 버프 효과 추정은 딜러 공격력 110만 기준입니다.';
+    }else{
+      const valid=c.skills.filter(s=>finite(s.rate)&&s.base>0);
+      const weight=valid.reduce((n,s)=>n+s.base,0);
+      const ranked=valid.slice().sort((a,b)=>b.base-a.base);
+      for(const s of ranked.slice(0,4))bars.push([s.name,s.rate,s.casts+'회 / 기준 '+fixed(s.ecpm*c.seconds/60)+'회']);
+      if(c.inconsistent?.length)reason=c.inconsistent.join(' · ')+'에 피해 지분이 있지만 사용 횟수는 0회예요. 횟수를 수정하거나 비워 두세요.';
+      else if(!positive(c.repeat))reason='반복 간격을 초 단위로 입력하면 사용 횟수를 평가할 수 있어요.';
+      else if(!positive(c.seconds))reason='전투 시간과 주력기 사용 횟수를 입력하세요.';
+      else if(weight<70){
+        const need=c.skills.filter(s=>s.rate==null&&s.ecpm>0).sort((a,b)=>b.base-a.base).slice(0,3);
+        reason='횟수를 확인한 스킬이 기준 피해의 '+pct(weight)+'예요. 70%부터 평가해요.'+(need.length?' '+need.map(s=>s.name).join(' · ')+' 횟수를 확인하세요.':'');
+      }else if(c.seconds<c.repeat*2)reason='반복 간격 두 번에 해당하는 '+Math.ceil(c.repeat*2)+'초 이상 공격한 기록에서 평가해요.';
+      else score=valid.reduce((n,s)=>n+s.base*Math.min(100,s.rate),0)/weight;
+      if(score!=null){
+        const best=ranked.find(s=>s.rate>=90&&s.base>=5);
+        if(best)add('잘한 점',best.name+' 사용 빈도는 분당 '+best.cpm.toFixed(2)+'회로, 기준의 '+pct(best.rate)+'입니다.');
+        const lost=s=>s.base*Math.max(0,100-s.rate);
+        const weak=valid.filter(s=>s.ecpm*c.seconds/60-s.casts>=1).sort((a,b)=>lost(b)-lost(a))[0];
+        if(weak)add('다음 목표',weak.name+' '+weak.casts+'회 → '+(weak.casts+1)+'회. 같은 시간에 한 번 더 사용하면 사이클 점수가 약 '+fixed(Math.min(100-weak.rate,6000/(weak.ecpm*c.seconds))*weak.base/weight)+'점 올라가요.');
+        else add('다음 목표','기준보다 한 번 이상 적게 쓴 주요 스킬은 없어요. 사용 횟수를 유지하며 1회 피해를 확인해 보세요.');
+        add('직업별 확인',tips[b.cls]);
+      }
+      const per=c.skills.filter(s=>finite(s.perRate)&&s.casts>=3&&s.base>=5).sort((a,b)=>a.perRate-b.perRate)[0];
+      if(per&&per.perRate<90)add('1회 피해',per.name+' '+per.casts+'회 평균 피해는 '+damage(per.per)+'입니다. 기대값의 '+pct(per.perRate)+'입니다. 적중 타수와 치명타, 버프가 겹친 시점을 확인하세요.');
+      if(c.match!=null){
+        const gap=c.skills.filter(s=>s.found&&s.share!=null).sort((a,b)=>Math.abs(b.share-b.base)-Math.abs(a.share-a.base))[0];
+        add('피해 구성','기준과 지분 일치도 '+fixed(c.match)+'점.'+(gap?' '+gap.name+' 지분이 기준 대비 '+sgnS(gap.share-gap.base,1,'%p')+'입니다.':'')+' 지분만으로 딜 손실을 판단할 수 없어요.');
+      }
+      if(c.perf!=null)add('사용 빈도','기준 대비 '+pct(c.perf)+' · 확인한 스킬의 기준 지분 '+pct(weight)+(r.downtime?' · 공격 불가 '+r.downtime+'초 제외':' · 전체 전투 시간 기준'));
+      info='스킬별 분당 사용 횟수를 기준과 비교해 각각 100%에서 제한한 뒤, 확인된 스킬의 기준 피해 지분으로 가중 평균합니다. 전투 시간에서 직접 입력한 공격 불가 시간만 뺍니다. 미입력은 제외하고 0회는 반영합니다. A.C.T와 화상은 제외합니다.';
+    }
+    if(r.total_damage>0&&r.duration_s>0&&r.dps!=null&&Math.abs(r.dps*r.duration_s/r.total_damage-1)>.05)add('입력 확인','총 피해량과 DPS × 전투 시간의 차이가 5%를 넘어요. 단위와 판독값을 확인하세요.');
+    const value=score==null?null:+Math.min(100,Math.max(0,score)).toFixed(1);
+    const grade=value==null?'보류':value>=95?'S':value>=90?'A':value>=80?'B':'C';
+    return {value,grade,name,reason,notes,bars,info};
+  }
+  function display(r,c,b,prev,pc){
+    const a=review(r,c,b),prior=pc&&!issues(prev).length?review(prev,pc,b):null;
+    const head={S:'기준을 안정적으로 채웠어요',A:'기준에 근접했어요',B:'보완할 구간이 보여요',C:'전투 조건과 기록을 먼저 확인해 보세요',보류:'추가 정보가 필요해요'};
+    const row=([label,t])=>'<div class="coach-note"><b>'+esc(label)+'</b><span>'+esc(t)+'</span></div>';
+    const graphic=([label,v,t])=>'<div class="coach-bar"><span>'+esc(label)+'</span><span>'+esc(t)+'</span><meter min="0" max="100" value="'+Math.min(100,Math.max(0,v))+'" aria-label="'+esc(label)+'"></meter></div>';
+    let delta='';
+    if(prior){
+      const parts=[];
+      if(a.value!=null&&prior.value!=null)parts.push(a.name+' '+sgnS(a.value-prior.value,1,'점'));
+      if(positive(prev.dps)&&finite(r.dps))parts.push((c.support?'조력 ':'')+'DPS '+sgnS((r.dps/prev.dps-1)*100,1,'%'));
+      if(parts.length)delta=row(['같은 콘텐츠',String(prev.savedAt||'').slice(0,10)+' 저장 기록 대비 '+parts.join(' · ')]);
+    }
+    return '<section class="coach" aria-label="전투 평가"><div class="coach-top"><div class="coach-grade">'+a.grade+'</div><div><small>'+esc(b.cls)+' · '+a.name+' 평가'+(a.value!=null?'　'+fixed(a.value)+' / 100':'')+'</small><h3>'+head[a.grade]+'</h3></div></div>'+
+      (a.reason?'<p class="coach-help">'+esc(a.reason)+'</p>':'')+
+      (a.bars.length?'<div class="coach-bars">'+a.bars.map(graphic).join('')+'</div>':'')+
+      a.notes.map(row).join('')+delta+
+      '<details><summary>평가 기준과 한계</summary><p>'+a.info+'</p><p>S 95점 이상 · A 90점 이상 · B 80점 이상 · C 80점 미만. 사이트 자체 기준입니다. 공인 등급이나 유저 순위와 무관합니다.</p><p>이전 기록은 같은 콘텐츠 이름으로 저장한 경우에만 비교합니다. 현재 조회 세팅 기준으로 다시 계산하므로 당시 세팅, 기믹, 파티 조합에 따라 달라질 수 있어요.</p></details></section>';
+  }
+  return {display,issues,review};
+})();
+
 // ===== 전투 분석 탭: 전투분석기 캡처 → AI 읽기 → 확인·수정 → 저장 → 기준·이전 기록과 비교 =====
 const FA = { draft: null, images: [], records: null, view: null, busy: false, msg: '', who: '' };
 const faApi = async (path, opt = {}) => {
@@ -1548,6 +1690,7 @@ const faApi = async (path, opt = {}) => {
   return j;
 };
 const FA_ERR = {
+  different_fights:'캡처의 기록 시각 또는 전투 시간이 달라요. 같은 전투의 화면만 골라 주세요.',
   NET: '중계 서버에 연결하지 못했어요. 잠시 후 다시 해 주세요.', no_image: '이미지를 먼저 골라 주세요.', too_many: '이미지는 한 번에 4장까지 올릴 수 있어요.',
   too_big: '이미지가 너무 커요. 화면 캡처 원본을 그대로 올려 주세요.', daily_limit: '오늘 이미지 분석 횟수를 다 썼어요. 내일 다시 하거나 직접 입력해 주세요.',
   pin_format: '비밀번호는 숫자 4자리예요.', pin_wrong: '비밀번호가 맞지 않아요.', pin_locked: '비밀번호를 여러 번 틀려서 1시간 동안 잠겼어요.',
@@ -1558,9 +1701,13 @@ const nkey = s => String(s || '').replace(/[\s:：·.\-()]/g, '');
 const sameSkill = (a, b) => { const x = nkey(a), y = nkey(b); return x && y && (x === y || x.endsWith(y) || y.endsWith(x)); };
 const pctS = v => v == null || !isFinite(v) ? '—' : (+v).toFixed(1) + '%';
 const sgnS = (v, d = 1, u = '') => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d) + u;
-const eokS = v => v == null || !isFinite(v) ? '—' : DC.fmtEok(v);
+const eokS = v => v == null || !isFinite(v) ? '—' : v===0?'0':DC.fmtEok(v);
 const durS = s => s == null || !isFinite(s) ? '—' : `${Math.floor(s / 60)}분 ${String(Math.round(s % 60)).padStart(2, '0')}초`;
-const parseDur = s => { s = String(s || '').trim(); const m = s.match(/^(\d+)\s*[:분]\s*(\d+)/); if (m) return +m[1] * 60 + +m[2]; const n = parseFloat(s); return isFinite(n) ? n : null; };
+const parseDur = raw => {
+  const t=String(raw??'').trim(), m=t.match(/^(\d+)\s*[:분]\s*(\d+(?:\.\d+)?)\s*초?$/);
+  if(m)return +m[2]<60?+m[1]*60+ +m[2]:null;
+  return /^\d+(?:\.\d+)?\s*초?$/.test(t)?parseFloat(t):null;
+};
 const parseBig = s => { s = String(s ?? '').replace(/,/g, '').trim(); if (!s) return null; let mul = 1; if (/억/.test(s)) { mul = 1e8; s = s.replace(/억.*/, ''); } else if (/만/.test(s)) { mul = 1e4; s = s.replace(/만.*/, ''); } const n = parseFloat(s); return isFinite(n) ? n * mul : null; };
 const parseP = s => { const n = parseFloat(String(s ?? '').replace(/[,%\s]/g, '')); return isFinite(n) ? n : null; };
 
@@ -1571,22 +1718,30 @@ function faMerge(list) {
     if (!r) continue;
     if (!d.content && r.content) d.content = r.content;
     for (const k of ['duration_s', 'total_damage', 'dps']) if (d[k] == null && r[k] != null) d[k] = r[k];
-    for (const m of r.metrics || []) if (!d.metrics.some(x => x.label === m.label)) d.metrics.push(m);
-    for (const s of r.skills || []) { const i = d.skills.findIndex(x => nkey(x.name) === nkey(s.name)); if (i < 0) d.skills.push(s); else if ((s.damage || 0) > (d.skills[i].damage || 0)) d.skills[i] = s; }
+    for(const [key,id] of [['metrics','label'],['skills','name']]){
+      for(const row of r[key]||[]){
+        if(!row||!nkey(row[id]))continue;
+        const prior=d[key].find(z=>nkey(z[id])===nkey(row[id]));
+        if(!prior)d[key].push({...row});
+        else for(const k of Object.keys(row))if(prior[k]==null&&row[k]!=null)prior[k]=row[k];
+      }
+    }
   }
   if (d.dps == null && d.total_damage && d.duration_s) d.dps = d.total_damage / d.duration_s;
+  if(d.total_damage>0)for(const s of d.skills)if(s.share==null&&s.damage!=null)s.share=s.damage/d.total_damage*100;
   return d;
 }
 
 // 기준(학습값 + 지금 스펙 역산)과 비교
 function faCalc(rec, b) {
   const out = { skills: [], match: null, perf: null, baseDps: null, support: !!(b && b.support) };
-  const dur = rec.duration_s;
+  const dur = b?.support?rec.duration_s:(rec.duration_s||0)-(rec.downtime||0);
+  out.seconds=dur;
   if (!b || b.support) {
     out.skills = rec.skills.map(s => ({ name: s.name, share: s.share, casts: s.casts, cpm: s.casts != null && dur ? s.casts * 60 / dur : null }));
     if (b && b.support) {
       const L=Combat.supportSetup(b,getLab().importedArm||(D.example?null:D.armory));
-      const u=Combat.metricUptime(rec.metrics);
+      const u=Combat.metricUptime(rec.metrics.filter(m=>/가동/.test(m.label)));
       out.full=(Combat.multiplier(L.v,1100000).factor-1)*100;
       out.uptime=u;out.real=null;out.ratio=null;
       if(Object.values(u).every(v=>v!=null)){
@@ -1608,8 +1763,8 @@ function faCalc(rec, b) {
   if(b.cls==='호크아이'){L.v.repeat=live.v.repeat; L.v.duration=live.v.duration}
   const result=Combat.calculate(L);
   const r={share:result.out.map(x=>({...x,p1:x.share}))};
-  out.baseDps=result.repeat;
-  const Trep = L.v.repeat;
+  const Trep = rec.repeat??L.v.repeat;
+  out.repeat=Trep;out.baseDps=Trep?result.total/Trep:null;
   const casts = Object.fromEntries(result.out.filter(x=>x.name!==Combat.act).map(x=>[x.name,x.count]));
   const used = new Set();
   const rows = r.share.filter(x => !/^화상/.test(x.name)).map(x => {
@@ -1621,6 +1776,7 @@ function faCalc(rec, b) {
     const per=a?.casts>0&&actual!=null&&x.name!==Combat.act?actual/a.casts:null;
     return {per, ref:x.single, perRate:per!=null&&x.single?100*per/x.single:null, name: x.name, base: x.p1, share: a ? a.share : 0, casts: a ? a.casts : null, cpm: acpm, ecpm, rate: acpm != null && ecpm ? acpm / ecpm * 100 : null, cd: a ? a.cooldown_ratio : null, crit: a ? a.crit : null, found: !!a };
   });
+  out.inconsistent=rows.filter(x=>x.found&&x.ecpm&&x.casts===0&&x.share>0).map(x=>x.name);
   const dot = r.share.find(x => /^화상/.test(x.name));
   const other = rec.skills.filter(s => !used.has(s)).reduce((p, s) => p + (s.share || 0), 0);
   const tvd = (rows.reduce((p, x) => p + Math.abs((x.share || 0) - x.base), 0) + Math.abs(other - (dot ? dot.p1 : 0))) / 2;
@@ -1635,31 +1791,20 @@ function faCalc(rec, b) {
   return out;
 }
 const faGoods = rec => (rec.metrics || []).filter(m => /가동|유효/.test(m.label));
-function faPrev(rec, list) {
-  const before = list.filter(x => x.id !== rec.id && (x.savedAt || '') < (rec.savedAt || '9'));
-  const same = before.filter(x => x.content && x.content === rec.content);
-  return (same.length ? same : before).slice(-1)[0] || null;
+function faPrev(rec,list){
+  if(!rec.content?.trim())return null;
+  return list.filter(x=>x.id!==rec.id&&x.content?.trim()===rec.content.trim()&&
+    (x.savedAt||'')<(rec.savedAt||'9')&&(x.downtime>0)===(rec.downtime>0)&&
+    (x.repeat??null)===(rec.repeat??null)&&!Coach.issues(x).length)
+    .sort((a,b)=>String(a.savedAt).localeCompare(String(b.savedAt))).at(-1)||null;
 }
-const verdictBase = c => c.support ? (c.ratio == null ? null : c.ratio >= 85 ? ['good', '버프를 잘 유지했어요'] : c.ratio >= 75 ? ['mid', '버프 유지가 조금 아쉬워요'] : ['bad', '버프가 자주 끊겼어요']) : c.perf == null ? (c.match == null ? null : c.match >= 90 ? ['good', '기준과 딜지분이 거의 같아요'] : c.match >= 80 ? ['mid', '기준과 딜지분이 조금 달라요'] : ['bad', '기준과 딜지분이 많이 달라요'])
-  : c.perf >= 97 ? ['good', '기준 사이클만큼 잘 돌렸어요'] : c.perf >= 90 ? ['mid', '기준보다 조금 덜 돌렸어요'] : ['bad', '기준보다 사이클이 많이 밀렸어요'];
-
-function faResultHTML(rec, list) {
-  const P = D.armory.ArmoryProfile || {};
-  const b = DEAL.chars[P.CharacterName];
-  const c = faCalc(rec, b);
-  const prev = faPrev(rec, list || []);
-  const pc = prev ? faCalc(prev, b) : null;
-  const vb = verdictBase(c);
-  let vp = null;
-  if (prev) {
-    const dpsUp = prev.dps && rec.dps ? rec.dps / prev.dps - 1 : null;
-    const perfUp = c.support ? (c.ratio != null && pc && pc.ratio != null ? c.ratio - pc.ratio : null) : (c.perf != null && pc && pc.perf != null ? c.perf - pc.perf : null);
-    const score = (dpsUp != null ? Math.sign(dpsUp) * (Math.abs(dpsUp) > 0.01) : 0) + (perfUp != null ? Math.sign(perfUp) * (Math.abs(perfUp) > 1) : 0);
-    vp = [score > 0 ? 'good' : score < 0 ? 'bad' : 'mid', score > 0 ? '지난 기록보다 성장했어요' : score < 0 ? '지난 기록보다 내려갔어요' : '지난 기록과 비슷해요', dpsUp, perfUp];
-  }
-  const head = `<div class="fhead"><div><span class="lbl">${esc(rec.content || '콘텐츠 미입력')}</span><b>${esc(durS(rec.duration_s))}</b></div><div><span class="lbl">초당 피해량</span><b>${eokS(rec.dps)}</b></div><div><span class="lbl">총 피해량</span><b>${eokS(rec.total_damage)}</b></div></div>`;
-  const verdict = `<div class="verdicts">${vb ? `<div class="vd ${vb[0]}"><span class="lbl">기준과 비교</span><b>${vb[1]}</b><span class="vs">${c.support ? `실전 버프력 +${c.real.toFixed(1)}% · 풀 버프력 +${c.full.toFixed(1)}%의 ${c.ratio.toFixed(0)}%` : `${c.perf != null ? `사이클 수행률 ${c.perf.toFixed(1)}% · ` : ''}딜지분 일치도 ${c.match != null ? c.match.toFixed(1) : '—'}점`}</span></div>` : `<div class="vd mid"><span class="lbl">기준과 비교</span><b>${c.support ? '가동률 입력이 필요해요' : '기준 데이터가 없어요'}</b><span class="vs">가동률과 이전 기록 비교만 보여줘요</span></div>`}`
-    + `${vp ? `<div class="vd ${vp[0]}"><span class="lbl">지난 기록과 비교</span><b>${vp[1]}</b><span class="vs">${esc((prev.savedAt || '').slice(0, 10))} ${esc(prev.content || '')} 대비 · DPS ${vp[2] != null ? sgnS(vp[2] * 100, 1, '%') : '—'}${vp[3] != null ? ` · ${c.support ? '버프 유지' : '수행률'} ${sgnS(vp[3], 1, '%p')}` : ''}</span></div>` : `<div class="vd mid"><span class="lbl">지난 기록과 비교</span><b>첫 기록이에요</b><span class="vs">다음 기록부터 성장 여부를 보여줘요</span></div>`}</div>`;
+function faResultHTML(rec,list){
+  const b=DEAL.chars[current];
+  const problems=Coach.issues(rec);
+  if(problems.length)return '<p class="coach-warning" role="alert">'+problems.map(esc).join('<br>')+'</p>';
+  const c=faCalc(rec,b),prev=faPrev(rec,list||[]),pc=prev?faCalc(prev,b):null;
+  const head='<div class="fhead">'+[[rec.content||'콘텐츠 미입력',durS(rec.duration_s)],[c.support?'초당 조력 피해':'초당 피해량',eokS(rec.dps)],[c.support?'총 조력 피해':'총 피해량',eokS(rec.total_damage)]].map(([k,v])=>'<div><span class="lbl">'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
+  const verdict=Coach.display(rec,c,b,prev,pc);
   const goods = faGoods(rec);
   const pg = prev ? faGoods(prev) : [];
   const upt = goods.length ? `<div class="sec">가동률</div><div class="stats">${goods.map(m => { const o = pg.find(x => x.label === m.label); return `<div class="stat"><span class="lbl">${esc(m.label)}</span><b>${pctS(m.value)}</b><span class="vs">${o ? `지난 기록 ${pctS(o.value)} · <b class="${m.value >= o.value ? 'up' : 'down'}">${sgnS(m.value - o.value, 1, '%p')}</b>` : '지난 기록 없음'}</span></div>`; }).join('')}</div>` : '';
@@ -1668,32 +1813,34 @@ function faResultHTML(rec, list) {
   let tbl = '';
   if (!c.support && b) {
     tbl = `<div class="sec">스킬별 · 실제와 기준</div><div class="ftable"><div class="fr fh"><span>스킬</span><span>실제 지분</span><span>기준 지분</span><span>분당 사용 (실제 / 기준)</span></div>${c.skills.map(x => {
-      const diff = x.found ? x.share - x.base : null;
+      const diff = x.found&&x.share!=null ? x.share - x.base : null;
       return `<div class="fr${x.found ? '' : ' miss'}"><span class="fn">${esc(x.name)}</span><span><b>${x.found ? pctS(x.share) : '없음'}</b>${diff != null && Math.abs(diff) >= 0.05 ? ` <i class="${diff >= 0 ? 'up' : 'down'}">${sgnS(diff, 1, '%p')}</i>` : ''}</span><span>${pctS(x.base)}</span><span>${x.cpm != null ? x.cpm.toFixed(2) : '—'} / ${x.ecpm != null ? x.ecpm.toFixed(2) : '—'}${x.rate != null ? ` <i class="${x.rate >= 97 ? 'up' : x.rate < 90 ? 'down' : ''}">${x.rate.toFixed(0)}%</i>` : ''}</span></div>`;
     }).join('')}${c.other > 0.05 ? `<div class="fr"><span class="fn mute">기준에 없는 피해</span><span>${pctS(c.other)}</span><span>—</span><span>—</span></div>` : ''}</div>
     <p class="mute small dlnote">기준 지분과 분당 사용 횟수는 조회 스펙과 저장된 사이클 기준입니다. 분당 횟수는 반복 간격을 사용하고 A.C.T는 횟수 평가에서 제외합니다. 사이클 수행률은 주력기의 분당 사용 횟수가 기준의 몇 %인지를 기준 지분으로 가중 평균한 값이고, 딜지분 일치도는 실제와 기준 지분이 얼마나 겹치는지(100점 만점)예요. 레이드는 기믹·이동 시간이 있어 수련장보다 낮게 나오는 게 보통이에요.${c.baseDps ? ` 참고로 저장한 조건의 반복 DPS는 ${eokS(c.baseDps)}예요.` : ''}</p>`;
   } else {
-    if (c.support && c.real != null) tbl += `<p class="mute small dlnote">실전 버프력은 기준 세팅의 버프 수치에 이번 전투의 낙인·공증·피증 가동률을 곱해 다시 계산한 값이에요. 풀 버프력(모든 버프 100% 유지) 대비 85% 이상이면 잘 유지한 것으로 봐요.</p>`;
-    tbl += rec.skills.length ? `<div class="sec">스킬별</div><div class="ftable"><div class="fr fh"><span>스킬</span><span>지분</span><span>사용 횟수</span><span>분당 사용</span></div>${c.skills.map(x => `<div class="fr"><span class="fn">${esc(x.name)}</span><span>${pctS(x.share)}</span><span>${x.casts ?? '—'}</span><span>${x.cpm != null ? x.cpm.toFixed(2) : '—'}</span></div>`).join('')}</div>` : '';
+    if (c.support && c.real != null) tbl += `<p class="mute small dlnote">실전 버프력은 기준 세팅의 버프 수치에 이번 전투의 낙인·공증·피증 가동률을 곱해 다시 계산한 값이에요. 기본 버프 점수와 별개로 확인하세요.</p>`;
+    tbl += rec.skills.length ? `<div class="sec">스킬별</div><div class="ftable"><div class="fr fh"><span>스킬</span><span>지분</span><span>사용 횟수</span><span>분당 사용</span></div>${c.skills.map(x => `<div class="fr"><span class="fn">${esc(x.name)}</span><span>${pctS(x.share)}</span><span>${esc(x.casts ?? '—')}</span><span>${x.cpm != null ? x.cpm.toFixed(2) : '—'}</span></div>`).join('')}</div>` : '';
   }
   if(!c.support&&b){
     if(c.coverage<70||c.match==null)tbl+=warnNote('사용 횟수 기준 지분이 70% 미만이거나 반복 간격이 없으면 수행률을 보류합니다. 입력한 지분 합계가 98~102%일 때만 지분 일치도를 표시합니다.');
     const rows=c.skills.filter(s=>s.per!=null);
     if(rows.length)tbl+='<div class="sec">1회 평균 피해 비교</div><div class="ftable"><div class="fr fh"><span>스킬</span><span>실제</span><span>기대</span><span>기대 대비</span></div>'+rows.map(s=>'<div class="fr"><span>'+esc(s.name)+'</span><span>'+damage(s.per)+'</span><span>'+damage(s.ref)+'</span><span>'+percent(s.perRate)+'</span></div>').join('')+'</div>'+brief('실제 피해량을 사용 횟수로 나눕니다. 버프와 보스 상태 차이가 포함됩니다. 전투 분석에는 조회 스펙과 1회 피해식만 적용합니다. 임의의 횟수·적중률은 제외합니다.');
   }
-  if(c.support)tbl='<div class="drow">'+btn('usefight','가동률로 조력 피해 계산')+'</div>'+brief('딜러 공격력 110만 기준 추정입니다. 네 가지 가동률이 모두 있어야 유지율을 표시합니다. 파티원별 실제 공격력과 피해는 조력 피해 탭에서 입력하세요.')+tbl;
-  return head + verdict + upt + tbl + oth;
+  if(c.support)tbl='<div class="drow">'+btn('usefight','가동률로 조력 피해 계산')+'</div>'+brief('딜러 공격력 110만 기준 추정입니다. 네 가지 가동률이 모두 있어야 버프 기여 추정치를 표시합니다. 파티원별 실제 공격력과 피해는 조력 피해 탭에서 입력하세요.')+tbl;
+  return verdict + head + upt + tbl + oth;
 }
 
 function faFormHTML(d) {
   const inp = (k, v, ph, cls = '') => `<input class="fin ${cls}" data-k="${k}" value="${esc(v ?? '')}" placeholder="${esc(ph)}">`;
   return `<div class="fform">
-    <p class="mute small">${current==='초구'?'가동률 지표 이름은 낙인 가동률, 공증 가동률, 피해 증가 가동률 I, 피해 증가 가동률 II로 입력하세요. 미리 보기에서 조력 피해로 연결할 수 있어요.':'전투 시간과 스킬별 기록을 확인한 뒤 미리 보기를 눌러 주세요.'}</p>
+    <p class="mute small">${current==='초구'?'가동률 지표 이름은 낙인 가동률, 공증 가동률, 피해 증가 가동률 I, 피해 증가 가동률 II로 입력하세요. 낙인과 공증으로 기본 버프를 평가합니다. 빈칸은 제외합니다.':'전투 시간과 주력기별 사용 횟수를 확인하세요. 빈칸은 평가에서 제외하고 0회는 반영합니다.'}</p>
     <div class="fgrid">
+      ${current==='초구'?'':'<label><span class="lbl">공격 불가 시간 (초) · 선택</span>'+inp('downtime',d.downtime,'기믹·연출 등, 기본 0초')+'</label>'}
+      ${DEAL.chars[current].cls==='호크아이'?'<label><span class="lbl">기준 사이클 반복 간격 (초)</span>'+inp('repeat',d.repeat??getLab().v.repeat,'횟수 평가 시 필요')+'</label>':''}
       <label><span class="lbl">콘텐츠</span>${inp('content', d.content, '예: 수련장, 벨가르딘 1관문')}</label>
       <label><span class="lbl">전투 시간</span>${inp('duration', d.duration_s != null ? `${Math.floor(d.duration_s / 60)}:${String(Math.round(d.duration_s % 60)).padStart(2, '0')}` : '', '예: 8:30')}</label>
-      <label><span class="lbl">총 피해량</span>${inp('total', d.total_damage != null ? (d.total_damage / 1e8).toFixed(2) + '억' : '', '예: 1306.60억')}</label>
-      <label><span class="lbl">초당 피해량</span>${inp('dps', d.dps != null ? (d.dps / 1e8).toFixed(2) + '억' : '', '예: 2.44억')}</label>
+      <label><span class="lbl">${current==='초구'?'총 조력 피해':'총 피해량'}</span>${inp('total', d.total_damage != null ? (d.total_damage / 1e8).toFixed(2) + '억' : '', '예: 1306.60억')}</label>
+      <label><span class="lbl">${current==='초구'?'초당 조력 피해':'초당 피해량'}</span>${inp('dps', d.dps != null ? (d.dps / 1e8).toFixed(2) + '억' : '', '예: 2.44억')}</label>
     </div>
     <div class="sec">지표 (가동률·적중률 등)</div>
     <div class="ftable edit" id="fMet">${d.metrics.map((m, i) => `<div class="fr" data-i="${i}"><input class="fin" data-m="label" value="${esc(m.label)}"><input class="fin num" data-m="value" value="${esc(m.value ?? '')}"><button class="x" type="button" data-del="m${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
@@ -1701,22 +1848,23 @@ function faFormHTML(d) {
     <div class="sec">스킬</div>
     <div class="ftable edit sk" id="fSk"><div class="fr fh"><span>스킬</span><span>피해량</span><span>지분 %</span><span>횟수</span><span>치적 %</span><span></span></div>${d.skills.map((s, i) => `<div class="fr" data-i="${i}"><input class="fin" data-s="name" value="${esc(s.name)}"><input class="fin num" data-s="damage" value="${s.damage != null ? (s.damage / 1e8).toFixed(2) + '억' : ''}"><input class="fin num" data-s="share" value="${esc(s.share ?? '')}"><input class="fin num" data-s="casts" value="${esc(s.casts ?? '')}"><input class="fin num" data-s="crit" value="${esc(s.crit ?? '')}"><button class="x" type="button" data-del="s${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
     <button class="ghost small" type="button" data-add="s">+ 스킬 추가</button>
-    <div class="drow"><button class="ghost" type="button" id="fCancel">취소</button><span class="sp"></span><button class="ghost" type="button" id="fPreview">결과 미리 보기</button><button class="primary" type="button" id="fSave" ${localMode?"hidden disabled":""}>저장</button></div>
+    <div class="drow"><button class="ghost" type="button" id="fCancel">취소</button><span class="sp"></span><button class="ghost" type="button" id="fPreview">전투 평가하기</button><button class="primary" type="button" id="fSave" ${localMode?"hidden disabled":""}>저장</button></div>
   </div>`;
 }
-function faReadForm() {
+function faReadForm(preserve=false) {
   const root = $('panel');
   const g = k => (root.querySelector(`[data-k="${k}"]`) || {}).value;
   const d = { content: (g('content') || '').trim(), duration_s: parseDur(g('duration')), total_damage: parseBig(g('total')), dps: parseBig(g('dps')), metrics: [], skills: [] };
-  root.querySelectorAll('#fMet .fr').forEach(r => { const l = r.querySelector('[data-m="label"]').value.trim(); const v = parseP(r.querySelector('[data-m="value"]').value); if (l && v != null) d.metrics.push({ label: l, value: v }); });
+  if(g('downtime'))d.downtime=parseP(g('downtime'));
+  if(g('repeat'))d.repeat=parseP(g('repeat'));
+  root.querySelectorAll('#fMet .fr').forEach(r => { const l = r.querySelector('[data-m="label"]').value.trim(); const v = parseP(r.querySelector('[data-m="value"]').value); if (preserve || (l && v != null)) d.metrics.push({ label: l, value: v }); });
   root.querySelectorAll('#fSk .fr:not(.fh)').forEach(r => {
     const q = k => r.querySelector(`[data-s="${k}"]`).value;
-    const name = q('name').trim(); if (!name) return;
+    const name = q('name').trim(); if (!name&&!preserve) return;
     d.skills.push({ name, damage: parseBig(q('damage')), share: parseP(q('share')), casts: parseP(q('casts')), crit: parseP(q('crit')), cooldown_ratio: null, head: null, back: null });
   });
-  if (d.dps == null && d.total_damage && d.duration_s) d.dps = d.total_damage / d.duration_s;
-  const sum = d.skills.reduce((p, s) => p + (s.share || 0), 0);
-  if (!sum && d.total_damage) d.skills.forEach(s => { if (s.damage) s.share = s.damage / d.total_damage * 100; });
+  if (!preserve&&d.dps == null && d.total_damage && d.duration_s) d.dps = d.total_damage / d.duration_s;
+  if(!preserve&&d.total_damage>0)for(const s of d.skills)if(s.share==null&&s.damage!=null)s.share=s.damage/d.total_damage*100;
   return d;
 }
 
@@ -1724,14 +1872,14 @@ function fightPanel() {
   const P = D.armory.ArmoryProfile || {};
   const name = P.CharacterName;
   if (!CREW.includes(name)) return '<p class="empty">전투 분석은 바로가기 6명만 쓸 수 있어요.</p>';
-  if (FA.who !== name) { FA.who = name; FA.draft = null; FA.images = []; FA.records = null; FA.view = null; FA.msg = ''; FA.preview = null; if(localMode)FA.records=[];else faLoad(name); }
+  if (FA.who !== name) { FA.who = name; FA.draft = null; FA.images = []; FA.records = null; FA.view = null; FA.msg = ''; FA.preview = null; FA.busy=false; FA.job=null; if(localMode)FA.records=[];else faLoad(name); }
   const msg = FA.msg ? `<p class="status${FA.msgErr ? ' err' : ''}">${esc(FA.msg)}</p>` : '';
-  if (FA.draft) return msg + faFormHTML(FA.draft) + (FA.preview ? `<div class="sec">미리 보기</div>${faResultHTML(FA.preview, FA.records || [])}` : '');
+  if(FA.draft)return msg+(FA.preview?'<div id="coachResult" tabindex="-1"><div class="sec">전투 평가 · 저장 전</div>'+faResultHTML(FA.preview,FA.records||[])+'<button class="ghost" type="button" id="fCorrect">입력값 확인·수정</button></div>':'')+faFormHTML(FA.draft);
   const up = localMode?'<div class="fup"><p>이 파일에서는 전투 기록을 직접 입력해 미리 볼 수 있어요. 캡처 판독과 서버 저장은 배포 후 이용하세요.</p><button type="button" id="fManual" class="primary">직접 입력</button></div>':`<div class="fup">
-    <div><b>전투분석기 캡처 올리기</b><p class="mute small">종합 정보·공격 정보 화면을 원본 크기로 최대 4장. 이미지는 저장하지 않고 읽은 숫자만 저장해요.</p></div>
+    <div><b>전투분석기 캡처 올리기</b><p class="mute small">같은 전투의 종합 정보와 ${current==='초구'?'지원 정보·버프 가동률':'공격 정보·스킬 사용 횟수'} 화면을 최대 4장 올리세요. 판독 후 바로 평가해요. 저장은 선택이며 저장한 기록은 사이트에서 조회할 수 있어요.</p></div>
     <label class="drop" id="fDrop"><input type="file" id="fFile" accept="image/png,image/jpeg,image/webp" multiple hidden><span>${FA.images.length ? `${FA.images.length}장 선택됨 · 다시 고르기` : '눌러서 이미지 고르기'}</span></label>
     ${FA.images.length ? `<div class="thumbs">${FA.images.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}
-    <div class="drow"><button class="ghost" type="button" id="fManual">직접 입력</button><span class="sp"></span><button class="primary" type="button" id="fRun"${FA.images.length && !FA.busy ? '' : ' disabled'}>${FA.busy ? '읽는 중…' : '분석하기'}</button></div>
+    <div class="drow"><button class="ghost" type="button" id="fManual">직접 입력</button><span class="sp"></span><button class="primary" type="button" id="fRun"${FA.images.length && !FA.busy ? '' : ' disabled'}>${FA.busy ? '읽는 중…' : '캡처로 평가하기'}</button></div>
   </div>`;
   const list = FA.records;
   const hist = list == null ? '<p class="mute small">기록을 불러오는 중…</p>' : !list.length ? '<p class="mute small">아직 저장한 기록이 없어요.</p>'
@@ -1743,7 +1891,7 @@ function fightPanel() {
 async function faLoad(name) {
   try { const j = await faApi('records/' + encodeURIComponent(name)); if (FA.who !== name) return; FA.records = j.records || []; FA.hasPin = j.hasPin; }
   catch (e) { if (FA.who !== name) return; FA.records = []; FA.msg = faErr(e); FA.msgErr = true; }
-  if (tab === 'fa') renderPanel();
+  if (tab === 'fa'&&!FA.draft&&!FA.busy) renderPanel();
 }
 // 이미지를 너무 크지 않게 줄여서 data URL로 (글자가 뭉개지지 않게 긴 변 2400px까지)
 function faShrink(file) {
@@ -1770,7 +1918,9 @@ function faPin(name) {
 }
 async function faSave() {
   const name = FA.who; const d = faReadForm();
-  if (!d.skills.length && !d.metrics.length) { FA.msg = '저장할 값이 없어요.'; FA.msgErr = true; renderPanel(); return; }
+  FA.draft=d;FA.preview=d;
+  if(Coach.issues(d).length){renderPanel();$('coachResult')?.focus();return}
+  if (!d.skills.length && !d.metrics.length && !(d.dps!=null||d.total_damage!=null)) { FA.msg = '저장할 값이 없어요.'; FA.msgErr = true; renderPanel(); return; }
   const pin = faPin(name); if (!pin) return;
   const P = D.armory.ArmoryProfile || {};
   const rec = { ...d, item: P.ItemAvgLevel, cp: P.CombatPower, calc: (() => { const c = faCalc(d, DEAL.chars[name]); return { perf: c.perf, match: c.match, baseDps: c.baseDps, real: c.real, ratio: c.ratio }; })() };
@@ -1794,36 +1944,60 @@ async function faDelete(id) {
 }
 async function faRun() {
   if (!FA.images.length || FA.busy) return;
+  const job=FA.job=Symbol();
   FA.busy = true; FA.msg = 'AI가 이미지를 읽고 있어요. 장당 10~30초쯤 걸려요.'; FA.msgErr = false; renderPanel();
   try {
     const j = await faApi('analyze/' + encodeURIComponent(FA.who), { method: 'POST', body: JSON.stringify({ images: FA.images }) });
+    if(FA.job!==job)return;
     const ok = (j.results || []).filter(r => r.data);
-    FA.draft = faMerge(ok.map(r => r.data));
+    const dates=new Set(ok.map(x=>x.data.recorded_at?.trim()).filter(Boolean));
+    const times=ok.map(x=>x.data.duration_s).filter(x=>x>0);
+    if(dates.size>1||(times.length&&Math.max(...times)-Math.min(...times)>2)){
+      throw Error('different_fights');
+    }
+    const scans=ok.map(r=>r.data);
+    const role=current==='초구'?'support':'dealer';
+    FA.draft=faMerge(scans.map(x=>x.role&&x.role!==role?{...x,dps:null,total_damage:null}:x));
+    FA.preview=ok.length?FA.draft:null;
     const bad = (j.results || []).length - ok.length;
-    FA.msg = ok.length ? (bad ? `${bad}장은 읽지 못했어요. 읽은 값을 확인해 주세요.` : '다 읽었어요. 값을 확인하고 저장해 주세요.') : '이미지를 읽지 못했어요. 직접 입력해 주세요.';
+    FA.msg = ok.length ? (bad ? `${bad}장은 읽지 못했어요. 읽은 값을 확인해 주세요.` : '판독 결과로 평가했어요. 수치가 다르면 아래에서 수정한 뒤 다시 평가하세요.') : '이미지를 읽지 못했어요. 직접 입력해 주세요.';
+    if(current==='초구'&&ok.length&&ok.every(r=>r.data.role==='dealer'))FA.msg+=' 조력 피해로 확인되지 않은 총 피해량과 DPS는 비워 두었어요.';
     FA.msgErr = !ok.length;
-  } catch (e) { FA.msg = faErr(e); FA.msgErr = true; }
-  FA.busy = false; renderPanel();
+  } catch (e) { if(FA.job!==job)return;FA.msg = faErr(e); FA.msgErr = true; }
+  FA.busy=false;
+  if(tab==='fa'){renderPanel();if(FA.preview)$('coachResult')?.scrollIntoView({block:'start'})}
 }
 function faBind() {
   const root = $('panel');
+  root.addEventListener('input',e=>{
+    if(tab==='fa'&&e.target.closest('.fform')){
+      FA.preview=null;
+      $('coachResult')?.remove();
+      FA.draft=faReadForm(true);
+    }
+  });
   root.addEventListener('change', async e => {
     if (e.target.id !== 'fFile') return;
     const files = [...e.target.files].slice(0, 4);
+    const job=FA.job=Symbol();FA.busy=false;
     FA.msg = files.length < e.target.files.length ? '이미지는 4장까지만 올라가요.' : ''; FA.msgErr = false;
-    try { FA.images = await Promise.all(files.map(faShrink)); } catch { FA.msg = '이미지를 열지 못했어요.'; FA.msgErr = true; }
-    renderPanel();
+    try { const images=await Promise.all(files.map(faShrink)); if(FA.job!==job)return; FA.images=images; } catch { if(FA.job!==job)return;FA.images=[]; FA.msg = '이미지를 열지 못했어요.'; FA.msgErr = true; }
+    if(tab==='fa')renderPanel();
   });
   root.addEventListener('click', e => {
     if (tab !== 'fa') return;
     const t = e.target.closest('button, [data-rec]'); if (!t) return;
+    if(t.id==='fCorrect')return root.querySelector('.fform')?.scrollIntoView({block:'start'});
     if (t.id === 'fRun') return faRun();
-    if (t.id === 'fManual') { FA.preview=null; FA.draft = { content: '', duration_s: null, total_damage: null, dps: null, metrics: current==='초구'?['낙인 가동률','공증 가동률','피해 증가 가동률 I','피해 증가 가동률 II'].map(label=>({label,value:null})):[], skills: [] }; FA.msg = ''; return renderPanel(); }
+    if (t.id === 'fManual') { FA.job=null; FA.busy=false; FA.preview=null; FA.draft = { content: '', duration_s: null, total_damage: null, dps: null, metrics: current==='초구'?['낙인 가동률','공증 가동률','피해 증가 가동률 I','피해 증가 가동률 II'].map(label=>({label,value:null})):[], skills: [] }; FA.msg = ''; return renderPanel(); }
     if (t.id === 'fCancel') { FA.draft = null; FA.preview = null; FA.msg = ''; return renderPanel(); }
-    if (t.id === 'fPreview') { FA.draft = faReadForm(); FA.preview = FA.draft; return renderPanel(); }
+    if(t.id==='fPreview'){
+      FA.draft=faReadForm(true);FA.preview=faReadForm();FA.msg='';
+      renderPanel();$('coachResult')?.focus({preventScroll:true});$('coachResult')?.scrollIntoView({block:'start'});return;
+    }
     if (t.id === 'fSave' && !localMode) return faSave();
-    if (t.dataset.add) { FA.draft = faReadForm(); if (t.dataset.add === 'm') FA.draft.metrics.push({ label: '', value: '' }); else FA.draft.skills.push({ name: '', damage: null, share: null, casts: null, crit: null }); FA.draft.metrics = FA.draft.metrics; renderPanel(); return; }
-    if (t.dataset.del) { const d = faReadForm(); const i = +t.dataset.del.slice(1); if (t.dataset.del[0] === 'm') d.metrics.splice(i, 1); else d.skills.splice(i, 1); FA.draft = d; return renderPanel(); }
+    if (t.dataset.add) { FA.preview=null; FA.draft = faReadForm(true); if (t.dataset.add === 'm') FA.draft.metrics.push({ label: '', value: '' }); else FA.draft.skills.push({ name: '', damage: null, share: null, casts: null, crit: null }); renderPanel(); return; }
+    if (t.dataset.del) { FA.preview=null;const d = faReadForm(true); const i = +t.dataset.del.slice(1); if (t.dataset.del[0] === 'm') d.metrics.splice(i, 1); else d.skills.splice(i, 1); FA.draft = d; return renderPanel(); }
     if (t.dataset.rec) { FA.view = t.dataset.rec; FA.msg = ''; return renderPanel(); }
     if (t.dataset.delrec) return faDelete(t.dataset.delrec);
   });

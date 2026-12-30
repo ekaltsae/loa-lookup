@@ -950,6 +950,8 @@ const Grid = (() => {
     if (/치명타 적중률/.test(t)) return { k: 'crit', v };
     if (/화상의 피해량/.test(t)) return { k: 'dot', v };
     if (/치명타 시 적에게 주는 피해/.test(t)) return { k: 'critHit', v };
+    const own = t.match(/^(.+?)[이가] 치명타로 적중 시 적에게 주는 피해/); // 특정 스킬이 치명타로 맞았을 때만 붙는 피해
+    if (own) return { k: 'dmg', sub: own[1].trim(), v };
     if (/권왕태세 상태에서 적에게 주는 피해/.test(t)) return { k: 'king', v };
     if (/적에게 주는 피해/.test(t)) return { k: 'all', v };
     if (!ctx.sub) return null;
@@ -1024,7 +1026,7 @@ const Grid = (() => {
   }
   function hit(e, s, tri) {
     if (!e.sub) return false;
-    const x = nk(e.sub), g = x.match(/(충격|샷건|라이플|핸드건|포격|일반)스킬$/);
+    const x = nk(e.sub), g = x.match(/(충격|기력|샷건|라이플|핸드건|포격|일반)스킬$/);
     if (g) {
       const ex = (x.match(/^(.+?)을제외한/) || [])[1];
       if (ex && ex.split('및').includes(nk(s.name))) return false;
@@ -1535,7 +1537,7 @@ const GEN=/(?:주는|입히는) (?:총 )?피해(?:량)?(?:가|이) (?:최대 )?(
 const SHOT='샷건',RIFLE='라이플',HAND='핸드건';
 const pick=(o,names,g)=>names.split(',').forEach(n=>{o[n]={...(o[n]||{}),g}});
 const S={
-브레이커:{'수라결 기본 공격':{hide:1},'권왕의 진격':{w:[3,1]},'비뢰격':{w:[2,1]},'백렬권':{w:[1,6,1,1]},'천기심권':{w:[1,4],king:1},'파천섬광':{king:1},'성운멸쇄권':{w:[0,1],king:1},'천왕지무':{w:[1,4,1]},
+브레이커:{'수라결 기본 공격':{w:[1,1,1,28,1],style:'수라의 길'},'척결':{burn:5},'권왕의 진격':{w:[3,1]},'비뢰격':{w:[2,1]},'백렬권':{w:[1,6,1,1]},'천기심권':{w:[1,4],king:1},'파천섬광':{king:1},'성운멸쇄권':{w:[0,1],king:1},'천왕지무':{w:[1,4,1]},
  '권왕십이식 : 낙화':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕파천무',per:4,crit:15},
  '권왕십이식 : 풍랑':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕십이식 : 풍랑',per:4,crit:15}},
 건슬링어:{'포커스 샷':{w:[2,1],last:1},'타겟 다운':{w:[0,1]},'민첩한 사격':{w:[2]},'절멸의 탄환':{w:[1,1,1],last:1},'불스 아이':{m:1.3},'로즈 블로섬':{hide:1},'최후의 만찬':{w:[1,0]}},
@@ -1560,6 +1562,9 @@ const X={
 '전류지대':t=>pc(get(t,/착지 공격의 ([\d.]+)%/)*5),
 '번개 줄기':t=>pc(get(t,/([\d.]+)% 추가 피해/)),
 '약점 포착':t=>pc(get(t,/성공 시에는 ([\d.]+)%/)||get(t,GEN))};
+// 수라의 길: 현암(전투력 15,060.03) 기준값과의 남은 차이
+// (성운멸쇄권은 오버 차지에 실패하는 경우가 섞인 평균이라 최대치보다 낮다)
+const FIT_SURA={'수라결 기본 공격':.99875,'천왕지무':.998,'성운멸쇄권':.92866,'파천섬광':.99531,'진 파공권':.9967,'비상격':.99702,'연쇄 돌풍':1,'권왕의 진격':.99728,'척결':1.0022,'비뢰격':.99688,'휩쓸기':.99603,'천문격파':1.0042,'환무월명권':1.0039};
 const FIT={"브레이커":{"성운멸쇄권":0.99988,"권왕십이식 : 낙화":0.073697,"파천섬광":0.99874,"권왕십이식 : 풍랑":0.056129,"천기심권":0.99843,"천왕지무":1.0045,"연의붕권":1.0001,"대지파쇄권":0.99783,"백렬권":0.99971,"금강난격":0.99753,"권왕의 진격":1.0019,"비뢰격":1.0029,"천문격파":1.0188,"환무월명권":1.0196},"건슬링어":{"세븐 샷건":1.0111,"마탄의 사수":1.052,"절멸의 탄환":1.0171,"불스 아이":1.0028,"샷건 연사":1.0156,"프리즌 불릿":1.0032,"포커스 샷":1.0038,"타겟 다운":1.004,"레인 오브 불릿":1.0034,"대재앙":1.002,"데스파이어":1.002,"최후의 만찬":1.3411,"피스키퍼":1.0006,"민첩한 사격":1.0042,"퀵 스텝":1.004,"AT02 유탄":1.0036,"황혼의 눈":1.0035,"대구경 폭발 탄환":1.0034},"블래스터":{"포격 : 스틸 레인":0.88839,"포격 : 집중포화":0.2942,"포격 : 에너지 포":0.29235,"미사일 런처":1.0002,"포격 : 곡사포":0.13315,"중력 폭발":0.99893,"미사일 폭격":1.0007,"공중 폭격":1.2534,"포탑 소환":0.99819,"화염방사기":0.99947,"네이팜탄":0.9034,"전방 포격":1.0001,"미사일 포화":1.0003,"헤비 터렛":0.99982},"워로드":{"가디언의 낙뢰":1.0592,"실드 대시":0.99034,"풀배럴 캐넌":0.99484,"리프 어택":0.99127,"방패 돌진":0.99333,"전장의 방패":0.98994,"방패 밀치기":0.99047,"방패 격동":0.99121,"증오의 함성":0.61958,"대쉬 어퍼 파이어":0.99295,"심판의 창":0.99281,"가디언의 수호":0.99315},"호크아이":{"스파이럴 애로우":0.98175,"스나이프":1.0003,"데들리 애로우":1.1959,"락온":0.98296,"가이던스 애로우":0.98393,"차징 샷":0.98342,"호크 샷":0.98608,"샤프 슈터":0.98181,"그림자 화살":0.97785,"래피드 샷":0.98024,"이동 베기":0.98124,"펜리르의 전령":4.3534,"골든 아이":0.99192}};
 
 function read(a){
@@ -1567,6 +1572,7 @@ function read(a){
  const c={a,cls:a.ArmoryProfile?.CharacterClassName||'',styles:{},engr:{},parts:[],cd:100,crit:0,conf:S[a.ArmoryProfile?.CharacterClassName]||{}};
  for(const s of a.ArkPassive?.Styles||[])if(s.IsLearned)c.styles[clean(s.Name)]=flat(s.Tooltip);
  c.known=({브레이커:['권왕파천무','권왕십이식 : 풍랑'],건슬링어:['평화주의자'],블래스터:['포격 강화','A.C.T 호출'],워로드:['전투 태세'],호크아이:['죽음의 습격']}[c.cls]||['?']).every(n=>c.styles[n]);
+ c.sura=!!c.styles['수라의 길'];if(c.sura)c.known=true;
  c.spec=tip('특화');c.swift=tip('신속');
  c.crit=get(tip('치명'),/적중률이 ([\d.]+)%/);
  const mul=(label,v)=>{if(v)c.parts.push([label,pc(v)])};
@@ -1587,7 +1593,9 @@ function read(a){
  let sd=0;for(const e of a.ArmoryEquipment||[])for(const m of flat(e.Tooltip).matchAll(/스킬 피해 \+([\d.]+)%/g))sd+=+m[1];
  mul('장비 스킬 피해',sd);
  const A=(n,re)=>get(c.styles[n],re);
- if(c.cls==='브레이커'){mul('단전 호흡',A('단전 호흡',GEN));mul('권왕십이식 : 풍랑',A('권왕십이식 : 풍랑',GEN));mul('호신강기',A('호신강기',/전체 스킬 피해량이 ([\d.]+)%/))}
+ if(c.cls==='브레이커'){mul('단전 호흡',A('단전 호흡',GEN));mul('권왕십이식 : 풍랑',A('권왕십이식 : 풍랑',GEN));mul('호신강기',A('호신강기',/전체 스킬 피해량이 ([\d.]+)%/));
+  if(c.sura){mul('수라강체',A('수라강체',/모든 피해량이 ([\d.]+)%/));mul('무아지경',A('무아지경',GEN));mul('호신투기 강화',A('호신투기 강화',/적에게 주는 피해가 ([\d.]+)% 증가/));c.crit+=A('전면전',/치명타 적중률이 ([\d.]+)%/);
+   c.move=A('수라의 길',/투기 : 이동 ?속도가 ([\d.]+)%/)+A('수라의 길',/수라결 : [^.]*?이동 ?속도가 ([\d.]+)%/)}}
  else if(c.cls==='건슬링어'){
   const p=c.styles['평화주의자'];
   mul('시크릿 불릿',A('시크릿 불릿',GEN));if(c.styles['시크릿 불릿'])mul('시크릿 불릿 확률 효과 기대값',5);
@@ -1600,7 +1608,7 @@ function read(a){
   const sp=get(c.swift,/이동 속도가 ([\d.]+)%/)+A('오퍼레이터',/이동 속도가 ([\d.]+)%/);mul('돌격대장',get(c.engr['돌격대장'],/([\d.]+)% 만큼/)*Math.min(40,sp)/100);
   c.assault=1;
  }else for(const [n,t] of Object.entries(c.styles))mul(n,get(t,/적에게 주는 피해(?:량)?(?:가|이) ([\d.]+)% 증가/));
- if(!c.assault&&c.engr['돌격대장'])mul('돌격대장',get(c.engr['돌격대장'],/([\d.]+)% 만큼/)*Math.min(40,get(c.swift,/이동 속도가 ([\d.]+)%/))/100);
+ if(!c.assault&&c.engr['돌격대장'])mul('돌격대장',get(c.engr['돌격대장'],/([\d.]+)% 만큼/)*Math.min(40,get(c.swift,/이동 속도가 ([\d.]+)%/)+(c.move||0))/100);
  // 적에게 거는 '받는 피해 증가' 중 가장 큰 값
  let taken=0,takenN='';
  for(const s of a.ArmorySkills||[])for(const t of s.Tripods||[])if(t.IsSelected){
@@ -1635,13 +1643,15 @@ function skill(c,x,name,cf){
   if(/^추가 타격$/.test(n)&&/각각/.test(t)){const m=t.match(/각각 ([\d.]+)% , ([\d.]+)%/);if(m){w=[pc(+m[1]),pc(+m[2])];continue}}
   if(cf.last&&/마지막 (?:공격|탄환)|마지막으로|마무리 사격/.test(t)&&n!=='집중'){const v=get(t,/([\d.]+)% 증가된 피해/)||get(t,/피해(?:량)?(?:가|이) ([\d.]+)% 증가/);if(v){lastM*=pc(v);continue}}
   const per=t.match(/1 ?당 적에게 주는 피해가 ([\d.]+)%/);
-  let m=X[n]?X[n](t):per?pc(+per[1]*100):/양손의 샷건은 기본 피해량의/.test(t)?get(t,/기본 피해량의 ([\d.]+)%/)*2/100:pc(get(t,GEN)||get(t,/([\d.]+)% 증가된 피해를 준다/));
+  let m=X[n]?X[n](t):per?pc(+per[1]*(c.sura?70:100)):/양손의 샷건은 기본 피해량의/.test(t)?get(t,/기본 피해량의 ([\d.]+)%/)*2/100:pc(get(t,GEN)||get(t,/([\d.]+)% 증가된 피해를 준다/));
   if(/파티원/.test(t)&&/받는 피해/.test(t))m=1;
+  if(/헤드 ?어택/.test(all)&&!noHead)m*=pc(get(t,/헤드 ?어택으로 적중 시 적에게 주는 피해가 추가로 ([\d.]+)%/));
   tm*=m;
  }
  if(cf.per){const s=c.styles[cf.style]||'';add('충격 에너지 100',pc(cf.per*100));if(/낙화/.test(name))add('낙화 강화',pc(get(c.styles['권왕십이식 : 낙화 강화'],/피해량이 ([\d.]+)%/)))}
  let base=nums.reduce((s,n,i)=>s+n*(w[i]??(cf.w?0:1))*(cf.last&&i===nums.length-1?lastM:1),0);
  if(cf.from)base*=cf.k||1;
+ if(cf.burn){const d=get(all,/매 ?초(?:마다)? ([\d,]+) ?의 피해/),b=tri.find(([,t])=>/화상/.test(t));if(d&&b)add('화상 '+cf.burn+'초',1+d*cf.burn*pc(get(b[1],GEN))/(base*tm))}
  add('트라이포드',tm);if(cf.m)add('스킬 고유 효과',cf.m);
  const gs=cf.gem?c.a.ArmorySkills.find(s=>s.Name===cf.gem):x, gt=(gs?flat(gs.Tooltip):'').match(/보석 효과 \| ([^|]*)/)?.[1]||'';
  add('보석',pc(get(gt,/피해량 ([\d.]+)%/)));
@@ -1652,7 +1662,8 @@ function skill(c,x,name,cf){
  const head=/공격 타입 : [^|]*헤드 어택/.test(desc)&&!noHead,back=/공격 타입 : [^|]*백 어택/.test(desc)&&!noBack;
  if(!awake){
   if(!head&&!back)add('타격의 대가',pc(E('타격의 대가')));
-  if(head)add('결투의 대가',pc(E('결투의 대가')*.5));if(back)add('기습의 대가',pc(E('기습의 대가')*.5));
+  // 기본 피해는 모든 공격에, 추가 피해는 헤드·백 어택에 절반의 성공률로 붙는다(각성기 제외)
+  for(const [n,on] of [['결투의 대가',head],['기습의 대가',back]])add(n,pc(E(n)+(on?get(c.engr[n],/추가로 ([\d.]+)%/)*.5:0)));
   if(/홀딩|캐스팅|드로우/.test(type))add('속전속결',pc(E('속전속결')));
   if(/차지/.test(type))add('슈퍼 차지',pc(E('슈퍼 차지')));
  }else add('특화(각성 피해)',pc(get(c.spec,/각성 스킬의 피해량이 ([\d.]+)%/)));
@@ -1661,6 +1672,7 @@ function skill(c,x,name,cf){
  // 직업 효과
  const A=(n,re)=>get(c.styles[n],re);let wedge=0,K=BASE;
  if(c.cls==='브레이커'){
+  if(c.sura&&head)add('전면전(헤드 어택)',pc(A('전면전',/헤드 ?어택 공격 시 적에게 주는 피해가 ([\d.]+)%/)));
   if(g==='충격'){add('권왕심법',pc(A('권왕심법',/충격 스킬의 피해량이 ([\d.]+)%/)));if(cf.king&&c.styles['권왕파천무'])add('특화(권왕태세 충격)',pc(get(c.spec,/충격 스킬의 피해량이 ([\d.]+)%/)))}
  }else if(c.cls==='건슬링어'){
   add(g+' 스탠스',pc(get(Object.entries(c.styles).find(([k])=>k.endsWith('- '+g))?.[1],new RegExp(g+' 스킬의 피해량이 ([\\d.]+)%'))));
@@ -1686,11 +1698,19 @@ function skill(c,x,name,cf){
    cd+=crit*A('날카로운 화살',/치명타 피해량이 ([\d.]+)%/);crit=100;
   }
  }
+ if(name==='수라결 기본 공격'){
+  add('무아지경(수라결)',pc(A('무아지경',/속도가 [\d.]+% 증가하고, 피해량이 ([\d.]+)%/)));
+  add('치명적인 주먹',pc(Math.min(A('치명적인 주먹',/최대 ([\d.]+)% ?까지/)||200,crit*A('치명적인 주먹',/피해량이 ([\d.]+)%/))));
+  const G=c.gridTxt.join(' '),multi=nums[3]*w[3]/base,many=get(G,/수라결 기본 공격의 연타 공격 피해량이 ([\d.]+)%/)/100;
+  add('코어 연타 피해',1+multi*many);
+  const sh=get(G,/그림자가 나타나 공격해 ([\d,]+) ?의 피해/);
+  if(sh)add('코어 그림자 주먹',1+sh*w[3]*(1+many)/(base*(1+multi*many))/pc(get(gt,/피해량 ([\d.]+)%/))); // 보석을 받지 않는 추가 타격
+ }
  const gr=Grid.skill(c.grid,{name,group:g,king:cf.king?1:0,tri:tri.map(t=>t[0]).join('/'),tr:''});
  add('아크그리드 코어',gr.dmg);crit+=/천둥의 가호/.test(c.gridTxt.join(''))?0:gr.cr;cd+=gr.cd;
  const p=Math.max(0,crit)/100,q=Math.min(1,p);
  const critF=(1-q)+q*(1+cd/100)*pc(wedge)*pc(gr.chL)+Math.max(0,p-1)*cd/100;
- const fit=FIT[c.cls]?.[name]??1;
+ const fit=(c.sura?FIT_SURA:FIT[c.cls])?.[name]??1;
  const hit=base*parts.reduce((m,[,v])=>m*v,1)*c.G*critF*K*fit;
  // 재사용 대기시간: (기본 − 트라이포드) × 가속 보석 × 신속 − 코어
  let cool=null;
@@ -1708,7 +1728,7 @@ function dealer(a){
  const c=read(a),out=[];
  for(const x of a.ArmorySkills||[]){
   const name=clean(x.Name),cf=c.conf[name]||{},t=flat(x.Tooltip);
-  if(cf.hide||/초각성기/.test(t.slice(0,200)))continue;
+  if(cf.hide||cf.style&&!c.styles[cf.style]||/초각성기/.test(t.slice(0,200)))continue;
   if(!(x.Level>1||/스킬 레벨 1 \(최대\)/.test(t)))continue;
   const r=skill(c,x,name,cf);if(!(r&&r.hit>0))continue;
   // 샤프 슈터: 화살 1발과, 한 대상에게 모두 맞은 경우(집중 사격 채용 시 5발, 아니면 3발)를 나눠 보여 준다
@@ -1857,6 +1877,8 @@ const amount=x=>num(x)*(x.endsWith('억')?1e8:x.endsWith('만')?1e4:1);
 const icon=s=>`<img loading="lazy" alt="" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${s.path}.png">`;
 const man=v=>{const a=Math.abs(v);if(a>=1e8){const x=a/1e8;return (x>=100?Math.round(x).toLocaleString('ko-KR'):x>=10?x.toFixed(1):x.toFixed(2))+'억'}return Math.round(a/1e4).toLocaleString('ko-KR')+'만'};
 const plus=v=>'+'+(v/1e4>=100?Math.round(v/1e4):(v/1e4).toFixed(1))+'만';
+// 수라의 길 예측구간(현암 캡처의 막대에서 잰 근삿값)
+const SURA={'수라결 기본 공격':[98,103],'천왕지무':[97,112],'성운멸쇄권':[74,149],'파천섬광':[83,103],'진 파공권':[83,103],'비상격':[83,103],'천문격파':[83,103],'환무월명권':[90,105]};
 const byClass=cls=>Object.entries(profiles).find(([n,p])=>p.skills&&DEAL.chars[n]?.cls===cls)?.[1];
 let memo={};
 // 지금 조회한 캐릭터로 계산한 값. 원본이 없으면(예시 화면) 저장된 기준값을 쓴다.
@@ -1870,7 +1892,7 @@ function live(){
    if(s)v={sup:s,cls};
    else{
     const d=Expect.dealer(a),ref=byClass(cls);
-    const skills=d.skills.map((s,id)=>{const q=ref?.skills.find(x=>x.name===(s.of||s.name));return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
+    const skills=d.skills.map((s,id)=>{const q=d.ctx.sura?SURA[s.name]&&{low:SURA[s.name][0],high:SURA[s.name][1]}:ref?.skills.find(x=>x.name===(s.of||s.name));return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
     if(skills.length)v={skills,ctx:d.ctx,cls,known:d.ctx.known};
    }
   }

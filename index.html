@@ -841,7 +841,7 @@ const Combat = (() => {
     if(!stats.find(s=>s.Type==='치명')?.Tooltip?.length)f.crit=z.crit;
     if(!stats.find(s=>s.Type==='기량')?.Tooltip?.length){f.prow=z.prow;f.ally=z.ally}
     if(!stats.find(s=>s.Type==='신속')?.Tooltip?.length)f.cdr=z.cdr;
-    f.atk=f.atk||z.atk; f.engr=engraving(b,a);
+    f.atk=f.atk||z.atk; f.engr=b.support?[]:engraving(b,a);
     f.special=num(stats.find(s=>s.Type==='특화')?.Value??(b.support?32:specs[b.cls][0]));
     f.basic=num(strip(stats.find(s=>s.Type==='공격력')?.Tooltip?.join(' ')).match(/기본 공격력은\s*([\d,]+)/)?.[1])||f.atk*(b.support?1089756/z.atk:1);
     return f;

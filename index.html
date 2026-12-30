@@ -135,7 +135,7 @@ body.compact .lede{display:none}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .favb{padding:8px 16px;min-height:34px;font-size:13px;flex:none}
 .favb[aria-pressed=true]{background:var(--butter);color:var(--cobalt)}
-.pname{font-size:clamp(48px,7vw,88px);line-height:.95;letter-spacing:-.05em;margin:0 0 32px;font-weight:400}
+.pname{font-size:clamp(48px,7vw,88px);line-height:.95;letter-spacing:-.05em;margin:0 0 32px;font-weight:400;white-space:nowrap;overflow:hidden}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .big div{border:1px solid var(--cobalt);box-shadow:var(--shadow);padding:18px 20px}
 .big div:nth-child(1){background:var(--aqua)}.big div:nth-child(2){background:var(--butter)}.big div:nth-child(3){background:var(--blush)}.big div:nth-child(4){background:var(--peri)}
@@ -531,6 +531,14 @@ const fmt = v => {
 let D = null, tab = 'eq', current = '';
 const cache = new Map();
 
+// 긴 이름도 한 줄에: 기본 크기에서 넘치면 칸 너비에 맞춰 글자 크기를 줄인다
+function fitName() {
+  const el = $('pName'); if (!el) return;
+  el.style.fontSize = '';
+  const w = el.clientWidth, need = el.scrollWidth;
+  if (w && need > w) el.style.fontSize = Math.max(22, Math.floor(parseFloat(getComputedStyle(el).fontSize) * w / need * 0.98)) + 'px';
+}
+{ let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fitName, 120); }); document.fonts?.ready.then(fitName); document.fonts?.addEventListener?.('loadingdone', fitName); }
 function status(msg, err) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
 
 const localMode = location.protocol==='file:' || new URLSearchParams(location.search).get('preview')==='1';
@@ -630,6 +638,7 @@ function show(name, d) {
   const P = d.armory.ArmoryProfile || {};
   $('pMeta').textContent = [P.ServerName, P.CharacterClassName, P.CharacterLevel != null ? 'Lv.' + P.CharacterLevel : ''].filter(Boolean).join(' · ');
   $('pName').textContent = P.CharacterName || name;
+  fitName();
   $('pIlvl').textContent = P.ItemAvgLevel || '—';
   $('pCp').textContent = P.CombatPower ?? '—';
   const sp = speedInfo(d.armory);

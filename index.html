@@ -72,7 +72,7 @@ a{color:inherit}
 <header class="nav">
   <div class="wrap navin">
     <div class="navl">
-      <a class="logo" href="#" id="home" aria-label="loa lookup"><span class="wm" aria-hidden="true">LOA LOOKUP</span></a>
+      <a class="logo" href="./" id="home" aria-label="LOA LOOKUP 메인 검색으로 돌아가기"><span class="wm" aria-hidden="true">LOA LOOKUP</span></a>
       <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li></ul>
     </div>
   </div>
@@ -625,16 +625,19 @@ const ERR = {
   P_401: '중계 서버에 넣은 API 키가 맞지 않아요. 사이트 관리자에게 알려 주세요.'
 };
 
+let searchVersion = 0;
 async function search(name) {
   name = name.trim();
   if (!name) return;
   if(localMode)return sampleCharacter(name);
+  const version = ++searchVersion;
   $('q').value = name;
   const hit = cache.get(name);
   if (hit && Date.now() - hit.t < 180000) { show(name, hit.d); return; }
   status('불러오는 중…');
   const enc = encodeURIComponent(name);
   const [a, s] = await Promise.allSettled([call('/armories/characters/' + enc), call('/characters/' + enc + '/siblings')]);
+  if (version !== searchVersion) return;
   if (a.status === 'rejected') {
     const code = a.reason.message;
     status(ERR[code] || `정보를 불러오지 못했어요. (오류 ${code})`, true);
@@ -2620,14 +2623,23 @@ $('toDeal').addEventListener('click', async e => {
   $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 { const d=new Date(); $('hDate').textContent=d.getFullYear()+'. '+(d.getMonth()+1)+'. '+d.getDate()+'.'; }
-$('home').addEventListener('click', e => { e.preventDefault(); document.body.classList.remove('compact');
-  if (!localMode) {
-    $('q').value = '';
-    document.title = '로아 캐릭터 조회';
-    current = ''; D = null; tab = 'eq'; renderCrew();
-    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-  }
-  $('res').hidden = true; $('hw').hidden = true; status(''); $('q').focus(); });
+$('home').addEventListener('click', e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  ++searchVersion; // 홈으로 돌아간 뒤 이전 조회의 응답이 도착해도 무시
+  Ark.hide();
+  current = ''; D = null; tab = 'eq';
+  $('res').hidden = true;
+  $('hw').hidden = true;
+  document.body.classList.remove('compact');
+  $('q').value = '';
+  status('');
+  renderCrew();
+  document.title = '로아 캐릭터 조회';
+  const homeURL = e.currentTarget.href;
+  if (location.href !== homeURL) history.replaceState(null, '', homeURL);
+  window.scrollTo({ top: 0, behavior: 'instant' });
+});
 $('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
 $('hwOpen').addEventListener('click', () => HW.open());
 

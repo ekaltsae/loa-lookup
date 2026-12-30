@@ -72,7 +72,7 @@ a{color:inherit}
 <header class="nav">
   <div class="wrap navin">
     <div class="navl">
-      <a class="logo" href="#" id="home">loa lookup</a>
+      <a class="logo" href="#" id="home" aria-label="loa lookup"><span class="wm" aria-hidden="true">L<span class="wm-o"></span>A<span class="wm-gap"></span>LOOKUP</span></a>
       <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li></ul>
     </div>
   </div>
@@ -133,7 +133,7 @@ body.compact .lede{display:none}
 </style>
 <section class="hero" id="top">
   <div class="wrap">
-    <h1 class="mark" aria-label="loa lookup">loa lookup</h1>
+    <h1 class="mark" aria-label="loa lookup"><span class="wm" aria-hidden="true">L<span class="wm-o"></span>A<span class="wm-gap"></span>LOOKUP</span></h1>
     <p class="lede">lostark character lookup<br>장비 · 각인 · 아크패시브 · 아크그리드 · 딜 분석을 한 번에.</p>
     <form class="search" id="sf">
       <input id="q" placeholder="캐릭터 닉네임" autocomplete="off" aria-label="캐릭터 닉네임">
@@ -330,7 +330,7 @@ footer .fmark{font-size:40px;letter-spacing:-.06em;text-transform:none;margin:0 
   </form>
 </dialog>
 
-<footer><div class="wrap"><p class="fmark">loa lookup</p>데이터: Lostark Open API</div></footer>
+<footer><div class="wrap"><p class="fmark" aria-label="loa lookup"><span class="wm" aria-hidden="true">L<span class="wm-o"></span>A<span class="wm-gap"></span>LOOKUP</span></p>데이터: Lostark Open API</div></footer>
 
 <style>.calc{font-variant-numeric:tabular-nums;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 .calc h2,.calc h3,.calc p{margin:0}
@@ -3006,6 +3006,18 @@ footer .fmark{font-family:var(--num);font-weight:250;color:var(--ink)}
 .coach-warning{background:rgba(229,72,77,.06);color:#a3262b}
 .gemrow{border-top-color:var(--hair)}
 @media(max-width:640px){.big div:nth-child(2n){border-left:1px solid var(--hair)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:nth-child(odd){border-left:0;margin-left:0}.stat:nth-child(n+3){border-top:1px solid var(--hair)}}
+
+/* 워드마크: 굵은 대문자 + LOA의 O를 그라디언트 고리로 */
+.wm{display:inline-flex;align-items:center;font-family:var(--num);font-weight:750;text-transform:uppercase;letter-spacing:.06em;line-height:1;white-space:nowrap}
+.wm-o{display:inline-block;width:.74em;height:.74em;margin:0 .08em 0 .06em;border-radius:50%;background:conic-gradient(from 210deg,var(--arc),var(--tide) 62%,rgba(23,191,175,0) 63%,rgba(23,191,175,0) 74%,var(--arc) 75%);-webkit-mask:radial-gradient(circle,transparent 49%,#000 50.5%);mask:radial-gradient(circle,transparent 49%,#000 50.5%);transform:translateY(-.01em)}
+.wm-gap{display:inline-block;width:.34em}
+.logo{font-size:17px;letter-spacing:0}
+.logo .wm{letter-spacing:.08em}
+.mark{font-weight:750;font-size:clamp(44px,9.5vw,112px);letter-spacing:0;line-height:1;margin-left:0}
+.mark .wm{letter-spacing:.015em}
+body.compact .mark{font-size:clamp(30px,5.2vw,52px);font-weight:750}
+footer .fmark{font-size:26px;font-weight:750}
+footer .fmark .wm{letter-spacing:.06em}
 </style>
 </body>
 </html>

@@ -973,7 +973,7 @@ function setPortrait(img, src) {
   copy.src = src + (src.includes('?') ? '&' : '?') + 'tone=1';
 }
 
-const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['co', '동료'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
+const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['gw', '성장'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['co', '동료'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
 // 고른 탭 밑줄 위치. 탭이 화면 밖에 있으면 탭 줄만 옆으로 민다
 function inkTab() {
   const t = $('tabs').querySelector('[aria-selected=true]'), k = $('tabs').querySelector('.ink');
@@ -2454,7 +2454,6 @@ function labHTML(){
   ensureRecords(current);
   return `<section id="calc" class="calc">
     <section id="buildPanel">${BuildPanel.render()}</section>
-    <div id="specup"></div>
     <details class="lab-sim"${L.expanded?' open':''}><summary>${b.support?'조력 피해 계산기':'기존 사이클 계산기'} · ${esc(b.build)}</summary>
     <div class="stripe"><div class="kicker">${b.fight?'학습 기준 · '+esc(b.fight.content):'저장된 사이클'} · ${L.origin} 추정</div>${btn('reset','초기화')}</div>
     ${b.support?'<div id="buffpow"></div><div class="stripe calc-sub"><h3>조력 피해 계산</h3><small>딜러 피해를 넣으면 조력 피해를 추정해요</small></div>':''}
@@ -3797,7 +3796,160 @@ const Co = (() => {
   }
   return { html, open, role };
 })();
+// ===== 성장: 한 단계 올릴 때 전투력이 얼마나 오르는지 =====
+// 전투력 = 기본 공격력 × 각인 × 보석 × 코어 × 젬 × 마력 주입 …(모두 곱). 공식이 공개되지 않아 2026-12-31에 84명(7명 원정대 52, 공개 표본 32)의 실제 전투력으로 역산했다.
+// 표본 중앙 오차 0.5%. 동료·카드처럼 API에 없는 값도 있어 절대값은 내지 않고, 조회한 전투력 × (바꾼 뒤 ÷ 지금)으로 구한다.
+const Growth = (() => {
+  const CO = { pw: 1.35, gem: 1.535, atk: .7, gx: .13, gy: .2, eng: .0075 }, SUP = { gem: 1.15, eng: .0085, brand: 1.4 * 10.5 / 12000, allyAtk: 1.4 * 15 / 12000, allyDmg: 1.4 * 6 / 12000 };
+  // 게임 툴팁에서 모은 단계표(전투정보실 API, 2부)
+  const AMP = [0, 70, 141, 214, 288, 364, 442, 521, 601, 683, 767, 852, 939, 1028, 1118, 1211, 1328, 1449, 1573, 1700, 1830, 1990, 2155, 2324, 2499, 2679], AMP3 = [0, 22, 45, 69, 94, 120, 146, 173, 200, 227, 255, 283, 312, 342, 373, 405, 443, 483, 524, 566, 609, 662, 717, 774, 832, 892];
+  const lv = (from, list) => Object.fromEntries(list.map((v, i) => [from + i * 5, v]));
+  const MAIN = lv(1675, [90300, 92859, 95491, 98198, 100980, 103845, 106787, 109815, 112928, 116129, 119421, 122806, 126288, 129868, 133549, 137335, 141228, 145231, 149347, 153580, 157935, 162412, 167016, 171750, 176618, 181625, 186774, 192068, 197512, 203111, 208869]);
+  const WEAP = lv(1675, [64890, 66729, 68620, 70590, 72580, 74623, 76738, 78914, 81151, 83451, 85817, 88249, 90751, 93323, 95968, 98689, 101487, 104363, 107322, 110364, 113493, 116710, 120018, 123420, 126919, 130516, 134215, 138021, 141933, 145957, 150094]);
+  const PHA = [0, 0, .08, .16, .23, .31, .39, .47, .54, .62, .70, .78], PHR = [0, 0, .23, .47, .70, .93, 1.16, 1.40, 1.63, 1.86, 2.09, 2.33];
+  const GEM = { 1: [8, 0], 2: [12, .05], 3: [16, .1], 4: [20, .2], 5: [24, .3], 6: [28, .45], 7: [32, .6], 8: [36, .8], 9: [40, 1], 10: [44, 1.2], 11: [48, 1.4], 12: [50, 1.6] };
+  const T = (a, b, c, d, e, f) => ({ 10: a, 14: b, 17: c, 18: d, 19: e, 20: f });
+  const CORE = { OS: T(1.5, 4, 7.5, 7.67, 7.83, 8), OB: T(1, 2.5, 4.5, 4.67, 4.83, 5), C1: T(.5, 1, 2.5, 2.67, 2.83, 3), C2: T(0, .5, 1.5, 1.67, 1.83, 2) };
+  const SCORE = { OS: T(1.2, 1.2, 7.8, 7.98, 8.1, 8.22), OB: T(0, .6, 2.1, 2.2, 2.3, 2.4), C1: T(.6, 1.2, 3.6, 3.78, 3.96, 4.2), C2: T(0, .5, 1.3, 1.5, 1.6, 1.8) }, SANC = { OS: 1.2, OB: .9, C1: 1.8, C2: 1.2 };
+  const NOCP = /선수필승|번개의 분노|승부사|정기 흡수/, WSLOT = /^(무기|완갑|인장|성물)$/, REL = /^(인장|성물)$/, REF = /^(무기|완갑|투구|상의|하의|장갑|견갑|허리띠)$/, INF = /^(인장|성물|목걸이|귀걸이|반지|팔찌)$/;
+  const clean = v => { const o = []; const w = x => { if (typeof x === 'string') { if (/^\s*[\[{]/.test(x)) { try { w(JSON.parse(x)); return; } catch {} } o.push(strip(x).replace(/\s+/g, ' ').trim()); } else if (x && typeof x === 'object') Object.values(x).forEach(w); }; w(v); return o.join(' | '); };
+  const N = x => parseFloat(String(x ?? '').replace(/,/g, '')) || 0, S = (s, re) => [...s.matchAll(re)].reduce((n, m) => n + N(m[1]), 0);
+  const lines = s => [...s.matchAll(/([가-힣][가-힣 /]*?) \+([\d.,]+)(%?)/g)].map(m => ({ k: m[1].trim(), v: N(m[2]), pct: !!m[3] }));
+  const memo = new WeakMap();
+  function read(a) {
+    if (memo.has(a)) return memo.get(a);
+    const st = (a.ArmoryProfile?.Stats || []).find(s => s.Type === '공격력'), base = N((clean(st?.Tooltip || []).replace(/,/g, '').match(/기본 공격력은 ([\d.]+)/) || [])[1]);
+    const seen = {}, gear = [];
+    for (const e of a.ArmoryEquipment || []) {
+      const t = clean(e.Tooltip), il = N((t.match(/아이템 레벨 ([\d,]+)/) || [])[1]); if (!il) continue;
+      const cut = (tag, end = '|') => ((t.split(tag)[1] || '').split(end)[0]), block = tag => (t.split('[' + tag + ']')[1] || '').split('| ItemPartBox')[0].split('| SingleTextBox')[0];
+      const bs = cut('기본 효과 |'), pol = block('연마'); seen[e.Type] = (seen[e.Type] || 0) + 1;
+      gear.push({ type: e.Type, no: seen[e.Type], grade: e.Grade, il, main: S(bs, /(?:힘|민첩|지능) \+([\d,]+)/g) / Math.max(1, (bs.match(/(?:힘|민첩|지능) \+/g) || []).length), wa: S(bs, /무기 공격력 \+([\d,]+)/g), bonus: S(t, /장비 기본 효과 \+([\d.]+)%/g),
+        step: N((t.match(/\[연마\] (\d)단계/) || [])[1]), pol: lines(pol), refine: (t.match(/\[재련\] (\d+)단계/) || [])[1], amp: S(t, /공격 증폭력 \+([\d,]+)/g),
+        phase: N((t.match(/위상 (\d+)단계/) || [])[1]), pb: S(cut('위상 기본 효과 |'), /기본 공격력 \+([\d.]+)%/g), inf: lines(cut('마력 주입 효과 |')) });
+    }
+    for (const g of gear) g.name = g.type + (seen[g.type] > 1 ? ' ' + g.no : '');
+    const gems = [];
+    for (const s of a.ArmorySkills || []) for (const [g, k] of [[s.DamageGem, '피해'], [s.HasteGem, '가속']]) if (g) { const l = N(String(g.Level).replace(/\D/g, '')); if (GEM[l]) gems.push({ l, k, skill: strip(s.Name || '') }); }
+    const eng = (a.ArmoryEngraving?.Effects || []).map(e => ({ name: strip(e.Name), book: +e.Level || 0, slot: +e.EnhanceLevel || 0, grade: e.Grade }));
+    const cores = (a.ArkGrid?.Slots || []).map(s => { const nm = strip(s.Name), name = nm.replace(/^.*?코어\s*:\s*/, ''), order = /질서/.test(nm), star = /의 별/.test(nm); return { name, full: (order ? '질서' : '혼돈') + '의 ' + ((nm.match(/의 (해|달|별)/) || [])[1] || ''), grade: s.Grade, p: +s.Point || 0, kind: name === '무기' ? 'W' : order ? star ? 'OB' : 'OS' : /^(안정|재빠|흡수|부수|흐르는|불굴|강철|치명)/.test(name) ? 'C2' : 'C1' }; });
+    const fx = n => { const e = (a.ArkGrid?.Effects || []).find(x => strip(x.Name).replace(/\s/g, '') === n.replace(/\s/g, '')); return { l: +e?.Level || 0, v: N((strip(e?.Tooltip || '').match(/([\d.]+)%/) || [])[1]) }; };
+    const av = (a.ArmoryAvatars || []).reduce((n, v) => n + N((clean(v.Tooltip).match(/(?:힘|민첩|지능) \+([\d.]+)%/) || [])[1]), 0);
+    const r = { cp: N(a.ArmoryProfile?.CombatPower), base, gear, gems, eng, cores, fx, av, sup: isSup(a.ArmoryProfile?.CharacterName) || !!Expect.support(a) };
+    memo.set(a, r); return r;
+  }
+  // 장비·보석에서 다시 계산한 기본 공격력(실제 값과 1% 안에서 맞음). 비율만 쓴다
+  function base(r, d = {}) {
+    let M = 75000 + (d.main || 0), W = d.wa || 0, wp = d.wp || 0, fl = d.flat || 0, pct = .5 + (d.pct || 0), amp = d.amp || 0;
+    for (const g of r.gear) {
+      M += g.main * (1 + g.bonus / 100); W += g.wa * (1 + g.bonus / 100); amp += g.amp; pct += g.pb;
+      for (const x of [...g.pol, ...g.inf]) { if (x.k === '기본 공격력' && !x.pct) fl += x.v; else if (x.k === '무기 공격력' && x.pct) wp += x.v; else if (/힘 \/ 민첩/.test(x.k)) M += x.v; }
+    }
+    for (const g of r.gems) pct += GEM[g.l][1];
+    const w = r.cores.find(c => c.kind === 'W'), [f, q] = weapon(w ? { ...w, ...d.core } : { p: 0 }); W += f; wp += q;
+    return (Math.sqrt(M * (1 + (r.av + (d.av || 0)) / 100) * W * (1 + wp / 100) / 6) + fl) * (1 + pct / 100) * (1 + amp / 14000);
+  }
+  const weapon = c => { const an = c.grade === '고대', p = c.p; return p < 10 ? [0, 0] : [1300 + (p >= 17 ? an ? 3900 : 2600 : 0), (p >= 14 ? .75 : 0) + (p >= 17 ? (an ? 2.25 : 1.5) + .23 * (Math.min(p, 20) - 17) : 0)]; };
+  const coreV = (c, sup) => { const t = (sup ? SCORE : CORE)[c.kind]; if (!t || c.p < 10) return 0; let q = Math.max(...Object.keys(t).map(Number).filter(x => x <= c.p)); if (c.grade === '영웅') q = 10; if (c.grade === '전설') q = Math.min(q, 14); return t[q] + (c.grade === '고대' && c.p >= 17 ? sup ? SANC[c.kind] : 1 : 0); };
+  const up = (tab, il) => { const k = Math.round(il / 5) * 5; return tab[k + 5] && tab[k] ? tab[k + 5] / tab[k] : null; };
+  const scale = n => (17 + 3 * n) / 20; // 위상 n단계에서 주입 옵션 크기(1단계 = 1)
+  const infuse = (r, L) => L.reduce((o, x) => { if (x.k === '스킬 위력' && x.pct) o.pw += x.v; if (x.k === '스킬 피해' && x.pct) o.sd += x.v; return o; }, { pw: 0, sd: 0 });
+  function build(a) {
+    const r = read(a), out = { r, grid: [], core: [], eng: [], gem: [], refine: [], polish: [], phase: [], unit: [] }; if (!(r.cp > 0 && r.base > 0 && r.gear.length)) return null;
+    const B = base(r), rb = d => base(r, d) / B - 1, sup = r.sup, G = r.gems.reduce((n, g) => n + GEM[g.l][0], 0) / 1100;
+    const I = infuse(r, r.gear.flatMap(g => g.inf)), all = r.gear.flatMap(g => [...g.pol, ...g.inf]), sum = (k, p) => all.filter(x => x.k === k && x.pct === p).reduce((n, x) => n + x.v, 0);
+    const pwG = d => (1 + CO.pw * (I.pw + d) / 100) / (1 + CO.pw * I.pw / 100) - 1, sdG = d => (1 + (I.sd + d) / 100) / (1 + I.sd / 100) - 1;
+    const row = (name, note, g, x = {}) => ({ name, note, g, cp: r.cp * g, ...x });
+    // 아크그리드 젬
+    if (sup) for (const [n, k] of [['아군 공격 강화', SUP.allyAtk], ['낙인력', SUP.brand], ['아군 피해 강화', SUP.allyDmg]]) { const f = r.fx(n); out.grid.push(row(n + ' +1레벨', `지금 Lv.${f.l}${f.v ? ' · ' + f.v + '%' : ''}`, k / (1 + k * f.l), { step: 0, soft: 1 })); }
+    else for (const [n, k, c, soft] of [['보스 피해', 13 / 12000, 1], ['추가 피해', 9.7 / 12000, 1], ['공격력', 6.5 / 12000, CO.atk, 1]]) { const f = r.fx(n); out.grid.push(row(n + ' +1레벨', `지금 Lv.${f.l}${f.v ? ' · ' + f.v + '%' : ''}, 1레벨에 ${(k * 100).toFixed(3)}%`, c * k / (1 + k * f.l), { step: 0, soft })); }
+    // 코어
+    for (const c of r.cores) {
+      const v = coreV(c, sup), g = c2 => c.kind === 'W' ? rb({ core: c2 }) : (1 + coreV({ ...c, ...c2 }, sup) / 100) / (1 + v / 100) - 1;
+      const cap = c.grade === '영웅' ? 10 : c.grade === '전설' ? 14 : 20, next = [10, 14, 17, 18, 19, 20].find(x => x > c.p && x <= cap);
+      if (next) out.core.push(row(`${c.full} ${c.p}P → ${next}P`, `${c.grade} · ${c.name}`, g({ p: next }), { step: 1, tag: '코어', soft: sup }));
+      if (c.grade === '유물' && c.p >= 17) out.core.push(row(`${c.full} 유물 → 고대`, `${c.name} · ${c.p}P 그대로일 때`, g({ grade: '고대' }), { step: 1, tag: '코어', soft: sup }));
+    }
+    // 각인
+    const ek = sup ? SUP.eng : CO.eng, ev = e => 1.17 + CO.eng * (e.book - 4 + e.slot), eg = (e, n) => sup ? Math.exp(ek * n) - 1 : ek * n / ev(e);
+    for (const e of r.eng) {
+      const off = NOCP.test(e.name), note = `지금 각인서 ${e.book}단계 · 슬롯 ${e.slot}단계`;
+      if (off) { out.eng.push(row(e.name, '전투력에 들어가지 않는 각인이에요', 0)); continue; }
+      if (e.book < 4) out.eng.push(row(`${e.name} 각인서 ${e.book} → ${e.book + 1}`, note, eg(e, 1), { step: 1, tag: '각인', soft: sup }));
+      if (e.slot < 7) out.eng.push(row(`${e.name} 비법서 ${e.slot} → ${e.slot + 1}`, note, eg(e, 1), { step: 1, tag: '각인', full: r.cp * eg(e, 7 - e.slot), left: 7 - e.slot, soft: sup }));
+      else out.eng.push(row(e.name, '슬롯 7단계 완료', 0, { done: 1 }));
+    }
+    // 보석: 11개 피해량 평균이 들어가서 피해·가속이 같은 값이다
+    for (const l of [...new Set(r.gems.map(g => g.l))].sort((x, y) => x - y)) if (GEM[l + 1]) {
+      const n = r.gems.filter(g => g.l === l).length, f = k => { const d = k * (GEM[l + 1][0] - GEM[l][0]) / 1100; return (sup ? Math.exp(SUP.gem * d) : (1 + CO.gem * (G + d)) / (1 + CO.gem * G)) * (1 + rb({ pct: k * (GEM[l + 1][1] - GEM[l][1]) })) - 1; };
+      out.gem.push(row(`${l} → ${l + 1}레벨 1개`, `지금 ${n}개 · 피해·가속 어느 쪽이든 같아요`, f(1), { step: 1, tag: '보석', full: r.cp * f(n), left: n, soft: sup }));
+    }
+    for (const g of r.gear) {
+      // 재련
+      if (REF.test(g.type) && g.refine != null) { const t = WSLOT.test(g.type) ? AMP : AMP3, n = +g.refine; out.refine.push(n >= 25 ? row(g.name, '25단계 완료', 0, { done: 1 }) : row(`${g.name} ${n} → ${n + 1}`, `공격 증폭력 +${t[n + 1] - t[n]}`, rb({ amp: t[n + 1] - t[n] }), { step: 1, tag: '재련', full: r.cp * rb({ amp: t[25] - t[n] }), left: 25 - n })); }
+      // 연마: 아이템 레벨 5마다 오르는 기본 능력치만
+      const k = up(g.wa ? WEAP : MAIN, g.il);
+      if (g.step >= 5 || !k) out.polish.push(row(g.name, g.step >= 5 ? `5단계 완료 · 아이템 레벨 ${g.il}` : `아이템 레벨 ${g.il}`, 0, { done: 1 }));
+      else out.polish.push(row(`${g.name} ${g.step} → ${g.step + 1}단계`, `아이템 레벨 ${g.il} → ${g.il + 5}, ${g.wa ? '무기 공격력' : '힘·민첩·지능'} +${Math.round((k - 1) * (g.wa || g.main)).toLocaleString('ko-KR')}`, rb(g.wa ? { wa: g.wa * (1 + g.bonus / 100) * (k - 1) } : { main: g.main * (1 + g.bonus / 100) * (k - 1) }), { step: 1, tag: '연마' }));
+      // 마력 주입 위상
+      if (INF.test(g.type)) {
+        const n = g.phase || 1, pt = REL.test(g.type) ? PHR : PHA; if (n >= 11) { out.phase.push(row(g.name, '위상 11단계 완료', 0, { done: 1 })); continue; }
+        const q = scale(n + 1) / scale(n) - 1, d = infuse(r, g.inf), o = { pct: pt[n + 1] - pt[n], main: g.inf.filter(x => /힘 \/ 민첩/.test(x.k)).reduce((s, x) => s + x.v, 0) * q, flat: g.inf.filter(x => x.k === '기본 공격력' && !x.pct).reduce((s, x) => s + x.v, 0) * q };
+        out.phase.push(row(`${g.name} 위상 ${n} → ${n + 1}`, g.inf.map(x => x.k.replace('힘 / 민첩 / 지능', '힘민지') + ' ' + x.v.toLocaleString('ko-KR') + (x.pct ? '%' : '')).join(', ') || '주입 효과 없음', (1 + rb(o)) * (1 + pwG(d.pw * q)) * (1 + sdG(d.sd * q)) - 1, { step: 1, tag: '마력 주입', soft: sup }));
+      }
+    }
+    // 능력치 1단위
+    const u = (n, note, g, soft) => out.unit.push(row(n, note, g, { soft }));
+    u('기본 공격력 +1,000', `지금 ${Math.round(r.base).toLocaleString('ko-KR')}. 재련·보석·위상 배율이 뒤에 더 곱해져요`, rb({ flat: 1000 })); u('무기 공격력 +1,000', '무기·완갑·인장·성물 기본 효과', rb({ wa: 1000 })); u('무기 공격력 +1%', `연마 합계 ${sum('무기 공격력', true).toFixed(2)}%`, rb({ wp: 1 }));
+    u('힘·민첩·지능 +1,000', '방어구·장신구 기본 효과', rb({ main: 1000 })); u('힘·민첩·지능 +1%', `아바타 합계 ${r.av}%`, rb({ av: 1 })); u('공격 증폭력 +100', `지금 ${r.gear.reduce((n, g) => n + g.amp, 0).toLocaleString('ko-KR')}`, rb({ amp: 100 })); u('기본 공격력 +1%', '보석·위상 기본 효과', rb({ pct: 1 }));
+    if (!sup) { u('스킬 위력 +1%', `지금 ${I.pw.toFixed(2)}%. 표기의 1.35배로 들어가요`, pwG(1)); u('스킬 피해 +1%', `지금 ${I.sd.toFixed(2)}%`, sdG(1)); u('극대화 +10', `지금 ${sum('극대화', false)}`, CO.gx * .01 / (1 + CO.gx * sum('극대화', false) / 1000), 1); u('숙련도 +10', `지금 ${sum('숙련도', false)}`, CO.gy * .01 / (1 + CO.gy * sum('숙련도', false) / 1000), 1); }
+    // 연마·주입 옵션 비교표
+    const val = (k, v) => r.cp * (k === 'flat' || k === 'wp' || k === 'main' ? rb({ [k]: v }) : k === 'gx' ? CO.gx * v / 1000 : k === 'gy' ? CO.gy * v / 1000 : k === 'pw' ? pwG(v) : sdG(v));
+    out.opt = [['방어구 · 장신구', 1, [['기본 공격력', 'flat', [200, 400, 600], ''], ['무기 공격력', 'wp', [.1, .2, .3], '%'], ['힘·민첩·지능', 'main', [1300, 2600, 3900], ''], ...(sup ? [] : [['극대화', 'gx', [5, 10, 15], ''], ['숙련도', 'gy', [5, 10, 15], '']])]], ['무기 · 완갑 · 인장 · 성물', 3, null]].map(([t, m, rows], i, all) => ({ t, rows: (rows || all[0][2]).map(([n, k, v, s]) => ({ n, c: v.map(x => [(+(x * m).toFixed(2)).toLocaleString('ko-KR') + s, val(k, x * m)]) })) }));
+    const ph = r.gear.filter(g => INF.test(g.type)).map(g => g.phase || 1).sort((x, y) => x - y), mid = ph[ph.length >> 1] || 1, f = scale(mid);
+    out.inj = sup ? null : { mid, rows: [['스킬 위력', 'pw', [.5, .37, .18], '%'], ['스킬 피해', 'sd', [.5, .37, .14], '%'], ['기본 공격력', 'flat', [1080, 570, 280], ''], ['힘·민첩·지능', 'main', [5670, 2830, 1410], '']].map(([n, k, v, s]) => ({ n, c: v.map(x => { const q = s ? Math.floor(x * f * 100 + 1e-6) / 100 : Math.floor(x * f); return [q.toLocaleString('ko-KR') + s, val(k, q)]; }) })) };
+    out.best = [...out.core, ...out.eng, ...out.gem, ...out.refine, ...out.polish, ...out.phase].filter(x => x.step && x.g > 0).sort((x, y) => y.g - x.g);
+    return out;
+  }
+  const VIEWS = [['top', '증가 순위'], ['grid', '아크그리드'], ['eng', '각인'], ['gem', '보석'], ['polish', '연마'], ['refine', '재련'], ['phase', '마력 주입'], ['unit', '능력치 1단위'], ['dmg', '실제 피해']];
+  let view = 'top';
+  const cpf = v => { const x = Math.abs(v); return (v < 0 ? '−' : '+') + (x >= 1000 ? Math.round(x).toLocaleString('ko-KR') : x.toFixed(x >= 100 ? 0 : 1)); };
+  const table = (t, l) => `<table class="gw-t"><thead><tr><th>${t}</th><th>하</th><th>중</th><th>상</th></tr></thead><tbody>${l.map(x => `<tr><td>${x.n}</td>${x.c.map(([a, b]) => `<td><b>${/극대화|숙련도/.test(x.n) ? '약 ' : ''}${cpf(b)}</b><small>+${a}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  function list(rows, tag) {
+    const live = rows.filter(x => x.g > 0), rest = rows.filter(x => !(x.g > 0)), peak = Math.max(1e-9, ...live.map(x => x.g));
+    return (live.length ? `<div class="gw-list">${live.map(x => `<div class="gw-row"><span class="gw-n">${tag && x.tag ? `<em>${x.tag}</em>` : ''}${esc(x.name)}<small>${esc(x.note)}${x.full && x.left > 1 ? ` · 끝까지 ${cpf(x.full)}` : ''}</small></span><span class="gw-v"><b>${x.soft ? '약 ' : ''}${cpf(x.cp)}</b><small>+${(100 * x.g).toFixed(x.g < .001 ? 3 : 2)}%</small></span><span class="meter"><i style="width:${(100 * x.g / peak).toFixed(1)}%"></i></span></div>`).join('')}</div>` : '') +
+      (rest.length ? `<p class="gw-done">${rest.map(x => `<span><b>${esc(x.name)}</b> ${esc(x.note)}</span>`).join('')}</p>` : '');
+  }
+  const head = (t, s) => `<div class="gw-h"><h3>${t}</h3>${s ? `<p>${s}</p>` : ''}</div>`;
+  function body(o) {
+    const by = l => l.slice().sort((a, b) => b.g - a.g);
+    if (view === 'grid') return head('젬 효과 1레벨', '젬 옵션 레벨의 합계가 1 오를 때예요. 젬 하나의 옵션이 1 → 5가 되면 네 배로 보면 돼요.') + list(by(o.grid)) + (o.core.length ? head('코어 다음 단계', '17P를 넘긴 뒤에는 1P가 조금씩만 올라요.') + list(by(o.core), 0) : head('코어', '모든 코어가 고대 20P예요.'));
+    if (view === 'eng') return head('각인 비법서 · 각인서', o.r.sup ? '서포터는 표본이 적어 대략적인 값이에요.' : '각인 종류와 상관없이 한 단계에 0.75%p씩 올라요. 이미 많이 올린 각인일수록 증가 비율은 조금 작아져요.') + list(by(o.eng));
+    if (view === 'gem') return head('보석 한 개', '전투력에는 보석 11개의 피해량 평균과 기본 공격력 효과가 들어가요.') + (o.gem.length ? list(o.gem) : '<p class="gw-done"><span>모두 12레벨이에요</span></p>');
+    if (view === 'polish') return head('연마 한 단계', '아이템 레벨 5만큼 오르는 기본 능력치만 계산했어요. 새로 붙는 연마 효과는 아래 표만큼 더 올라요.') + list(by(o.polish)) + head('연마 효과 한 줄', '3·5번째 줄은 표보다 조금 크게 붙기도 해요.') + o.opt.map(x => table(x.t, x.rows)).join('');
+    if (view === 'refine') return head('재련 한 단계', '무기와 완갑이 방어구의 세 배로 올라요.') + list(by(o.refine));
+    if (view === 'phase') return head('위상 한 단계', '지금 붙은 주입 효과가 함께 커지는 것까지 넣었어요.') + list(by(o.phase)) + (o.inj ? head('주입 효과 한 줄 비교', `장신구 위상 ${o.inj.mid}단계 기준이에요. 인장과 성물은 세 배로 보면 돼요. 왼쪽부터 최상급, 상급, 중급이에요.`) + table('장신구', o.inj.rows).replace('<th>하</th><th>중</th><th>상</th>', '<th>최상</th><th>상</th><th>중</th>') : '');
+    if (view === 'unit') return head('능력치 1단위', '치명·특화·신속·기량은 표본에서 전투력에 영향이 없었어요. 피해에는 영향이 있어요.') + list(by(o.unit));
+    if (view === 'dmg') { let h = ''; if (Object.hasOwn(DEAL.chars, current)) try { h = specHTML(getLab()); } catch (e) { console.warn(e); } return h ? `<div class="calc">${h}</div>` : '<p class="mute">실제 피해 비교는 사이클을 학습한 바로가기 캐릭터만 볼 수 있어요.</p>'; }
+    return head('한 단계에 많이 오르는 순서', '비용은 빼고 전투력만 비교했어요. 같은 종류는 가장 큰 것 세 개까지만 보여요.') + list((n => o.best.filter(x => (n[x.tag] = (n[x.tag] || 0) + 1) <= 3))({}).slice(0, 15), 1);
+  }
+  function html() {
+    const o = D.armory && build(D.armory); if (!o) return empty;
+    return `<div class="gw"><div class="gw-top"><div><h2>성장</h2><p>한 단계 올릴 때 전투력이 얼마나 오르는지 보여 줘요.</p></div><div class="gw-cp"><span>현재 전투력</span><b>${o.r.cp.toLocaleString('ko-KR', { minimumFractionDigits: 2 })}</b></div></div>
+      <div class="co-views gw-views" role="group" aria-label="보기">${VIEWS.map(([k, l]) => `<button type="button" data-gw="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>
+      <div class="gw-body">${body(o)}</div>
+      <p class="gw-foot">전투력 공식은 공개되지 않아 ${o.r.sup ? '서포터 17명의 실제 전투력으로 추정했어요. 표본이 적어 오차가 커요(±5%).' : '84명의 실제 전투력으로 역산했어요. 가운데 오차는 0.5%예요.'} ‘약’이 붙은 항목은 오차가 더 클 수 있어요. 게임에서 장비를 비교할 때 나오는 전투력과 다르면 알려 주세요.</p></div>`;
+  }
+  $('panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-gw]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    const at = k => VIEWS.findIndex(x => x[0] === k), dir = at(b.dataset.gw) > at(view) ? 1 : -1; view = b.dataset.gw;
+    const host = b.closest('.gw').parentElement; Fx.patch(host, html()); host.querySelector(`[data-gw="${view}"]`)?.focus({ preventScroll: true }); Fx.enter(host.querySelector('.gw-body'), { x: 20 * dir, y: 0, ms: 240 });
+  });
+  return { html, build };
+})();
+
 const PANELS = {
+  gw: () => Growth.html(),
   co: () => { Co.role(isSup(current) || Expect.support(D.armory)); return Co.html(); },
   eq: GearView,
   eng() {
@@ -4744,6 +4896,17 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
 /* 움직임 */
 html{overflow-x:clip}#panel{overflow-anchor:none}.hero{transition:none!important}
+/* 성장 */
+.gw-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px}.gw-top h2{margin:0;font-size:clamp(30px,4.4vw,52px);letter-spacing:-.05em;font-weight:500;line-height:1.05}.gw-top p{margin:8px 0 0;color:var(--slate)}
+.gw-cp{background:var(--dark);color:var(--on);border-radius:var(--r);padding:14px 20px}.gw-cp span{display:block;font-size:13px;opacity:.75}.gw-cp b{font:500 26px/1.2 var(--num);letter-spacing:-.03em;color:var(--mark);font-variant-numeric:tabular-nums}
+.gw-body{margin-top:30px}.gw-h{margin:30px 0 12px}.gw-h:first-child{margin-top:0}.gw-h h3{margin:0;font-size:21px;font-weight:600;letter-spacing:-.03em}.gw-h p{margin:5px 0 0;font-size:14px;color:var(--slate);word-break:keep-all}
+.gw-list{background:var(--glass);border-radius:var(--r);padding:4px 20px}.gw-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:13px 0;border-bottom:1px solid var(--hair)}.gw-row:last-child{border:0}.gw-row .meter{grid-column:1/-1;margin:4px 0 0;display:block;height:4px;border-radius:4px;overflow:hidden;background:var(--plate)}.gw-row .meter i{display:block;height:100%;background:var(--ver)}
+.gw-n{font-size:16px;word-break:keep-all}.gw-n em{font-style:normal;font-size:12px;background:var(--plate);border-radius:5px;padding:2px 7px;margin-right:8px;color:var(--slate);vertical-align:1px}.gw-n small,.gw-v small{display:block;font-size:13px;color:var(--slate);margin-top:2px}
+.gw-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.gw-v b{font-size:18px;font-weight:600}
+.gw-done{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 2px 0;font-size:13px;color:var(--slate)}.gw-done b{color:var(--ink);font-weight:500}
+.gw-t{width:100%;border-collapse:collapse;background:var(--glass);border-radius:var(--r);margin:0 0 12px;font-variant-numeric:tabular-nums;overflow:hidden}.gw-t th,.gw-t td{text-align:right;padding:11px 12px;border-bottom:1px solid var(--hair);font-size:15px}.gw-t tr>:first-child{text-align:left;padding-left:20px}.gw-t tr>:last-child{padding-right:20px}.gw-t tbody tr:last-child td{border:0}.gw-t th{font-size:13px;font-weight:500;color:var(--slate)}.gw-t td small{display:block;font-size:12px;color:var(--slate)}.gw-t td b{font-weight:600}
+.gw-foot{margin:22px 0 0;font-size:13px;color:var(--slate);word-break:keep-all}
+@media(max-width:760px){.gw-views.co-views{grid-template-columns:repeat(3,minmax(0,1fr))}.gw-views.co-views button{padding:11px 4px;font-size:14px}.gw-views.co-views button:last-child:nth-child(odd){grid-column:auto}.gw-list{padding:2px 16px}.gw-cp{width:100%}.gw-t tr>:first-child{padding-left:14px}.gw-t tr>:last-child{padding-right:14px}.gw-t th,.gw-t td{padding:10px 6px;font-size:14px}}
 .lb-line strong small{display:block;font-weight:500;font-size:12px;line-height:1.2;color:var(--slate)}
 a,button,summary,label,input,select{touch-action:manipulation}
 .newver{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;z-index:40;border:0;border-radius:var(--rs);background:var(--dark);color:var(--on);padding:12px 18px;font:500 14px var(--font);white-space:nowrap}

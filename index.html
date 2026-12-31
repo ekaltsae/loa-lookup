@@ -561,6 +561,101 @@ body.local .crew button[aria-current=true]{box-shadow:none}
 {
 const API = 'https://developer-lostark.game.onstove.com';
 const $ = id => document.getElementById(id);
+// ===== 움직임: 화면 전환·접기·목록 갱신을 한곳에서 처리한다. '동작 줄이기'를 켠 기기에서는 모두 즉시 바뀐다 =====
+const Fx = (() => {
+  const calm = matchMedia('(prefers-reduced-motion:reduce)'), EASE = 'cubic-bezier(.22,.8,.26,1)';
+  const on = () => !calm.matches && !document.hidden && !!Element.prototype.animate;
+  const play = (el, frames, opt) => { if (!el || !on()) return null; const a = el.animate(frames, { easing: EASE, ...opt }); a.id = 'fx'; return a; };
+  const stop = el => el?.getAnimations?.().forEach(a => a.id === 'fx' && a.cancel());
+  // 나타나기
+  const enter = (el, { x = 0, y = 12, ms = 300 } = {}) => { stop(el); return play(el, [{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)` }, { opacity: 1, transform: 'none' }], { duration: ms }); };
+  // 사라진 다음 바꾸기. 연달아 누르면 마지막 것만 실행한다
+  const turn = new WeakMap();
+  function swap(el, fn, { x = 0, y = 0 } = {}) {
+    const id = (turn.get(el) || 0) + 1; turn.set(el, id);
+    if (!on() || !el.offsetParent) { fn(); return; }
+    stop(el);
+    const out = play(el, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translate3d(${-x / 2}px,${-y / 2}px,0)` }], { duration: 90, easing: 'ease-in', fill: 'forwards' });
+    setTimeout(() => { if (turn.get(el) !== id) return; fn(); out?.cancel(); enter(el, { x, y, ms: 280 }); }, 90);
+  }
+  // 바뀐 부분만 고쳐 쓰기. 그대로인 요소는 남아 있어서 색·막대가 이어서 움직인다
+  const key = n => n.nodeType === 1 ? n.tagName + (n.id || n.dataset.hw || n.dataset.pick || n.dataset.done || n.dataset.t || n.dataset.n || n.classList[0] || '') : '#';
+  function sync(a, b) {
+    for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+    for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(name === 'open' || name === 'style' && a.classList.contains('ink'))) a.removeAttribute(name);
+    if (a.tagName === 'INPUT') { a.checked = b.checked; if (a.type !== 'checkbox' && a !== document.activeElement) a.value = b.value; }
+    kids(a, b);
+  }
+  function kids(a, b) {
+    const same = (x, y) => x && x.nodeType === y.nodeType && key(x) === key(y);
+    const show = n => { if (n.nodeType === 1) play(n, [{ opacity: 0 }, { opacity: 1 }], { duration: 240 }); };
+    let o = a.firstChild; const want = [...b.childNodes];
+    want.forEach((n, i) => {
+      if (o && !same(o, n)) {
+        // 중간에 한 줄이 끼거나 빠져도 나머지는 그대로 둔다
+        let k = o.nextSibling, far = 0; while (k && far < 6 && !same(k, n)) { k = k.nextSibling; far++; }
+        const later = want.slice(i + 1, i + 7).some(w => same(o, w));
+        if (later || !k || far >= 6) { a.insertBefore(n, o); show(n); if (!later) { const x = o; o = o.nextSibling; x.remove(); } return; }
+        while (o !== k) { const x = o; o = o.nextSibling; x.remove(); }
+      }
+      if (!o) { a.append(n); show(n); return; }
+      if (n.nodeType === 1) sync(o, n); else if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+      o = o.nextSibling;
+    });
+    while (o) { const x = o; o = o.nextSibling; x.remove(); }
+  }
+  function patch(el, html) { const t = document.createElement('template'); t.innerHTML = html; kids(el, t.content); }
+  // 접기·펼치기: 화면에 보이는 만큼만 높이를 움직여 긴 내용도 가볍게 연다
+  const folding = new WeakMap();
+  function fold(d, open = folding.get(d) ? folding.get(d).to === 'close' : !d.open) {
+    const from = d.offsetHeight; { const p = folding.get(d); p?.anim?.cancel(); clearTimeout(p?.timer); }
+    const st = { to: open ? 'open' : 'close' }; folding.set(d, st);
+    const done = () => { if (folding.get(d) !== st) return; clearTimeout(st.timer); st.anim?.cancel(); folding.delete(d); d.style.overflow = d.style.height = ''; if (!open) d.open = false; };
+    const run = (a, b) => {
+      if (folding.get(d) !== st || st.anim) return;
+      const end = open ? Math.min(b, a + innerHeight) : b, start = open ? a : Math.min(a, b + innerHeight), ms = Math.round(Math.min(380, 190 + Math.abs(end - start) * .28));
+      st.anim = d.animate([{ height: start + 'px' }, { height: end + 'px' }], { duration: ms, easing: EASE, fill: 'forwards' });
+      st.anim.onfinish = done; st.timer = setTimeout(done, ms + 80);
+      if (open) for (const c of d.children) if (c.tagName !== 'SUMMARY') play(c, [{ opacity: 0, transform: 'translate3d(0,-6px,0)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+    };
+    d.style.overflow = 'hidden';
+    if (open) {
+      d.open = true; d.style.height = from + 'px';
+      // 펼칠 때 채워지는 내용(저장 기록)이 들어온 다음 높이를 잰다
+      const go = () => { if (folding.get(d) !== st || st.anim) return; d.style.height = ''; run(from, d.offsetHeight); };
+      requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 80);
+    } else {
+      const sm = d.querySelector(':scope>summary'), cs = getComputedStyle(d), n = k => parseFloat(cs[k]) || 0, ms = getComputedStyle(sm);
+      run(from, sm.offsetHeight + (parseFloat(ms.marginTop) || 0) + (parseFloat(ms.marginBottom) || 0) + n('paddingTop') + n('paddingBottom') + n('borderTopWidth') + n('borderBottomWidth'));
+    }
+  }
+  document.addEventListener('click', e => {
+    const sm = e.target.closest?.('summary'), d = sm?.parentElement;
+    if (!d || d.tagName !== 'DETAILS' || e.defaultPrevented || !on()) return;
+    const inner = e.target.closest('a,button,input,select,label'); if (inner && sm.contains(inner)) return;
+    e.preventDefault(); fold(d);
+  });
+  // 순서가 바뀌는 목록: 줄은 새 자리로 미끄러지고 막대는 이전 길이에서 이어진다
+  function reorder(root, row, name, bar, fn) {
+    const read = () => new Map([...root.querySelectorAll(row)].map(e => [e.dataset[name], { e, top: e.offsetTop, w: e.querySelector(bar)?.offsetWidth || 0 }]));
+    const old = read(); fn(); if (!on()) return;
+    for (const [k, v] of read()) {
+      const o = old.get(k); if (!o) { play(v.e, [{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); continue; }
+      if (o.top !== v.top) play(v.e, [{ transform: `translate3d(0,${o.top - v.top}px,0)` }, { transform: 'none' }], { duration: 380 });
+      const b = v.e.querySelector(bar); if (b && v.w && o.w !== v.w) { b.style.transformOrigin = 'left'; play(b, [{ transform: `scaleX(${o.w / v.w})` }, { transform: 'none' }], { duration: 420 }); }
+    }
+  }
+  // 창 닫기
+  function close(d) { if (!d.open) return; const a = play(d, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,10px,0) scale(.985)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }); if (!a) return d.close(); d.classList.add('closing'); setTimeout(() => { d.close(); d.classList.remove('closing'); a.cancel(); }, 140); }
+  // 불러오는 동안 위쪽 진행 막대
+  let jobs = 0, bar;
+  async function busy(job) {
+    if (!bar) { bar = document.createElement('div'); bar.id = 'fxbar'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar); }
+    jobs++; const t = setTimeout(() => document.body.classList.add('busy'), 120);
+    try { return await job; } finally { clearTimeout(t); if (!--jobs) document.body.classList.remove('busy'); }
+  }
+  return { on, enter, swap, patch, fold, reorder, close, busy, play };
+})();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 const url = u => typeof u === 'string' && u.startsWith('https://') ? esc(u) : '';
@@ -590,7 +685,7 @@ function fitName() {
   if (w && need > w) el.style.fontSize = Math.max(22, Math.floor(parseFloat(getComputedStyle(el).fontSize) * w / need * 0.98)) + 'px';
 }
 { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fitName, 120); }); document.fonts?.ready.then(fitName); document.fonts?.addEventListener?.('loadingdone', fitName); }
-function status(msg, err) { const s = $('status'); s.textContent = msg || ''; s.classList.toggle('err', !!err); }
+function status(msg, err) { const s = $('status'), t = msg || '', was = s.textContent; s.textContent = t; s.classList.toggle('err', !!err); if (t && t !== was) Fx.enter(s, { y: 4, ms: 200 }); }
 
 const localMode = location.protocol==='file:' || new URLSearchParams(location.search).get('preview')==='1';
 function sampleCharacter(name){
@@ -635,7 +730,8 @@ const ERR = {
 };
 
 let searchVersion = 0;
-async function search(name) {
+const search = name => Fx.busy(find(name));
+async function find(name) {
   name = name.trim();
   if (!name) return;
   if(localMode)return sampleCharacter(name);
@@ -708,6 +804,7 @@ async function loadAch(name) {
 }
 function show(name, d) {
   if(CREW.includes(name)&&!D)tab='dl';
+  const same = current === name && !$('res').hidden;
   D = d; current = name; status('');
   document.body.classList.add('compact');
   $('hw').hidden = true; $('co').hidden = true;
@@ -742,7 +839,8 @@ function show(name, d) {
   const stats = (P.Stats || []).slice().sort((x, y) => (order.indexOf(x.Type) + 1 || 99) - (order.indexOf(y.Type) + 1 || 99));
   $('stats').innerHTML = stats.map(st => `<div class="stat"><span class="lbl">${esc(strip(st.Type))}</span><b>${fmt(st.Value)}</b></div>`).join('');
   $('stats').hidden = !stats.length;
-  renderTabs(); renderPanel(); renderFav(); renderCrew();
+  renderTabs(); renderPanel(true); renderFav(); renderCrew();
+  if (!same) Fx.enter($('res'), { y: 18, ms: 380 });
   document.querySelectorAll('#res .rv').forEach(e => { if (!$('panel').contains(e)) { e.classList.remove('rv', 'in'); } });
   reveal($('res'));
   document.title = `${P.CharacterName || name} · 로아 캐릭터 조회`;
@@ -770,11 +868,37 @@ function setPortrait(img, src) {
 }
 
 const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['co', '동료'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
+// 고른 탭 밑줄 위치. 탭이 화면 밖에 있으면 탭 줄만 옆으로 민다
+function inkTab() {
+  const t = $('tabs').querySelector('[aria-selected=true]'), k = $('tabs').querySelector('.ink');
+  if (!t || !k || !t.offsetWidth) return;
+  const first = !k.style.width;
+  if (first) k.style.transition = 'none';
+  k.style.width = t.offsetWidth + 'px'; k.style.transform = `translate3d(${t.offsetLeft}px,0,0)`;
+  if (first) { k.offsetWidth; k.style.transition = ''; }
+  const box = $('tabs'), l = t.offsetLeft - 24, over = t.offsetLeft + t.offsetWidth + 24 - box.clientWidth;
+  if (box.scrollLeft > l || box.scrollLeft < over) box.scrollTo({ left: Math.max(0, t.offsetLeft - (box.clientWidth - t.offsetWidth) / 2), behavior: first ? 'instant' : 'smooth' });
+}
+addEventListener('resize', () => inkTab());
+document.fonts?.ready.then(() => inkTab());
+function goTab(k) {
+  if (k === tab) return;
+  const order = [...$('tabs').querySelectorAll('[data-t]')].map(b => b.dataset.t), dir = order.indexOf(k) > order.indexOf(tab) ? 1 : -1;
+  tab = k; renderTabs();
+  Fx.swap($('panel'), () => {
+    // 아래로 내려가 있었다면 새 탭의 처음부터 보여 준다. 탭 줄이 위에 붙는 자리로 맞춘다
+    const bar = $('tabs').getBoundingClientRect(), stuck = parseFloat(getComputedStyle($('tabs')).top) || 0;
+    const deep = $('panel').getBoundingClientRect().top < bar.bottom - 1;
+    renderPanel(true);
+    if (deep) window.scrollBy({ top: $('panel').getBoundingClientRect().top - stuck - bar.height, behavior: 'instant' });
+  }, { x: 22 * dir });
+}
 function renderTabs() {
   const has = !!(D && D.armory && D.armory.ArmoryProfile && (Object.hasOwn(DEAL.chars,D.armory.ArmoryProfile.CharacterName) || D.armory.ArmorySkills?.length));
   const crew = !!(D && D.armory && D.armory.ArmoryProfile && CREW.includes(D.armory.ArmoryProfile.CharacterName));
   if ((tab === 'dl' && !has) || (tab === 'fa' && !crew)) tab = 'eq';
-  $('tabs').innerHTML = TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy'||k==='co') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)||Expect.support(D.armory)?'조력 피해':'피해 계산'):l}</button>` ).join('');
+  Fx.patch($('tabs'), TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy'||k==='co') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)||Expect.support(D.armory)?'조력 피해':'피해 계산'):l}</button>` ).join('') + '<i class="ink" aria-hidden="true"></i>');
+  inkTab();
 }
 
 function tipInfo(e) {
@@ -2122,8 +2246,9 @@ function action(el){
  if(t.dataset.lbmode)v.mode=t.dataset.lbmode;
  else v.selected=t.dataset.lbskill;
  view.set(current,v);
- const root=$('buildPanel'),top=t.getBoundingClientRect().top;
- root.innerHTML=render();
+ const root=$('buildPanel'),top=t.getBoundingClientRect().top,wasOpen=root.querySelector('.lb-formula')?.open;
+ Fx.reorder(root,'.lb-line','lbskill','.lb-track b',()=>{root.innerHTML=render();if(wasOpen)root.querySelector('.lb-formula')?.setAttribute('open','')});
+ if(t.dataset.lbskill)root.querySelectorAll('.lb-overview>*').forEach(e=>Fx.enter(e,{y:6,ms:240}));
  const next=root.querySelector(t.dataset.lbmode?'[data-lbmode="'+v.mode+'"]':'[data-lbskill="'+CSS.escape(v.selected)+'"]');
  next.focus({preventScroll:true});
  if(!t.dataset.lbmode)window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
@@ -2189,7 +2314,7 @@ $('panel').addEventListener('click',e=>{
  if(e.target.closest('[data-learn-jump]')){
   $('learned').focus({preventScroll:true});$('learned').scrollIntoView({block:'start'});
  }else if(e.target.closest('[data-learn-add]')){
-  tab='fa';renderTabs();renderPanel();$('tabs').scrollIntoView({block:'start'});
+  goTab('fa');$('tabs').scrollIntoView({block:'start'});
  }else if(e.target.closest('[data-learn-retry]')){
   FA.failed=false;FA.records=null;$('learned').innerHTML=learnedHTML(DEAL.chars[current]);faLoad(current);
  }else BuildPanel.action(e.target);
@@ -3279,7 +3404,7 @@ async function faRun() {
     FA.msgErr = !ok.length;
   } catch (e) { if(FA.job!==job)return;FA.msg = faErr(e); FA.msgErr = true; }
   FA.busy=false;
-  if(tab==='fa'){renderPanel();if(FA.preview)$('coachResult')?.scrollIntoView({block:'start'})}
+  if(tab==='fa'){renderPanel();if(FA.preview)Fx.enter($('coachResult'),{y:16,ms:360});if(FA.preview)$('coachResult')?.scrollIntoView({block:'start'})}
 }
 function faBind() {
   const root = $('panel');
@@ -3307,7 +3432,7 @@ function faBind() {
     if (t.id === 'fCancel') { FA.draft = null; FA.preview = null; FA.msg = ''; return renderPanel(); }
     if(t.id==='fPreview'){
       FA.draft=faReadForm(true);FA.preview=faReadForm();FA.msg='';
-      renderPanel();$('coachResult')?.focus({preventScroll:true});$('coachResult')?.scrollIntoView({block:'start'});return;
+      renderPanel();Fx.enter($('coachResult'),{y:16,ms:360});$('coachResult')?.focus({preventScroll:true});$('coachResult')?.scrollIntoView({block:'start'});return;
     }
     if (t.id === 'fSave' && !localMode) return faSave();
     if (t.dataset.add) { FA.preview=null; FA.draft = faReadForm(true); if (t.dataset.add === 'm') FA.draft.metrics.push({ label: '', value: '' }); else FA.draft.skills.push({ name: '', damage: null, share: null, casts: null, crit: null }); renderPanel(); return; }
@@ -3530,13 +3655,17 @@ const Co = (() => {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-cov],[data-cor]'); if (!b) return;
     const host = b.closest('.co'), k = b.dataset.cov ? 'cov' : 'cor', v = b.dataset[k];
+    if (b.getAttribute('aria-pressed') === 'true') return;
+    const at = x => VIEWS.findIndex(y => y[0] === x), dir = k === 'cov' ? (at(v) > at(st.view) ? 1 : -1) : v === 'sup' ? 1 : -1;
     if (k === 'cov') st.view = v; else st.role = v;
-    const box = host.parentElement; box.innerHTML = html(); box.querySelector(`[data-${k}="${v}"]`)?.focus({ preventScroll: true });
+    const box = host.parentElement; Fx.patch(box, html()); box.querySelector(`[data-${k}="${v}"]`)?.focus({ preventScroll: true });
+    const body = box.querySelector('.co-body');
+    if (k === 'cov') Fx.enter(body, { x: 22 * dir, y: 0, ms: 300 }); else [...body.children].slice(1).forEach(e => Fx.enter(e, { x: 14 * dir, y: 0, ms: 280 }));
   });
   function role(sup) { st.role = sup ? 'sup' : 'deal'; }
   function open() {
     $('res').hidden = true; $('hw').hidden = true; $('co').hidden = false; document.body.classList.add('compact');
-    $('co').innerHTML = html();
+    $('co').innerHTML = html(); Fx.enter($('co'), { y: 18, ms: 380 });
     $('co').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   return { html, open, role };
@@ -3581,20 +3710,20 @@ function reveal(root) {
   if (!io || !root) return;
   [...root.querySelectorAll('.stat,.row,.eqrow,.sib,.bars,.cyc,.big > div')].forEach((e, i) => {
     if (e.classList.contains('rv')) return;
-    e.classList.add('rv'); e.style.setProperty('--d', (i % 8) * 45 + 'ms'); io.observe(e);
+    e.classList.add('rv'); e.style.setProperty('--d', (i % 6) * 26 + 'ms'); io.observe(e);
   });
 }
-function renderPanel() {
+function renderPanel(fresh) {
   Ark.hide();
   $('panel').innerHTML = PANELS[tab]();
   if (tab === 'dl' && Object.hasOwn(DEAL.chars,current))refreshLab();
   if (tab === 'raw') $('rawpre').textContent = JSON.stringify(D, null, 2);
-  reveal($('panel'));
+  if (fresh) reveal($('panel'));
 }
 
 const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤', '밍삐'];
 function renderCrew() {
-  $('crew').innerHTML = CREW.map(n => `<button type="button" data-n="${esc(n)}" aria-current="${n === current}">${esc(n)}</button>`).join('');
+  Fx.patch($('crew'), CREW.map(n => `<button type="button" data-n="${esc(n)}" aria-current="${n === current}">${esc(n)}</button>`).join(''));
 }
 function renderRecent() {
   const f = store.get('loa-fav', []).filter(n => !CREW.includes(n));
@@ -3619,7 +3748,7 @@ function openKey() {
 $('sf').addEventListener('submit', e => { e.preventDefault(); search($('q').value); });
 $('recent').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) search(b.dataset.n); });
 $('crew').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) search(b.dataset.n); });
-$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; renderTabs(); renderPanel(); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) goTab(b.dataset.t); });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('[data-n]');
   if (b) { search(b.dataset.n); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -3631,14 +3760,16 @@ $('fav').addEventListener('click', () => {
   renderFav(); renderRecent();
 });
 
-$('kClose').addEventListener('click', () => $('dlg').close());
+$('kClose').addEventListener('click', () => Fx.close($('dlg')));
+$('dlg').addEventListener('cancel', e => { e.preventDefault(); Fx.close($('dlg')); });
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg')) Fx.close($('dlg')); });
 $('kDel').addEventListener('click', () => { store.del('loa-key'); $('kstate').textContent = '키를 삭제했어요.'; });
 $('kf').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('key').value.trim().replace(/^bearer\s+/i, '');
   if (!v) { $('kstate').textContent = '키를 붙여넣어 주세요.'; return; }
   store.set('loa-key', v);
-  $('dlg').close();
+  Fx.close($('dlg'));
   status('API 키를 저장했어요.');
   if ($('q').value.trim()) search($('q').value);
 });
@@ -3646,7 +3777,7 @@ $('toDeal').addEventListener('click', async e => {
   e.preventDefault();
   if (!D || !CREW.includes(current)) await search(CREW[0]);
   if (!D) return;
-  tab = 'dl'; renderTabs(); renderPanel();
+  goTab('dl');
   $('tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 { const d=new Date(); $('hDate').textContent=d.getFullYear()+'. '+(d.getMonth()+1)+'. '+d.getDate()+'.'; }
@@ -3666,6 +3797,7 @@ $('home').addEventListener('click', e => {
   const homeURL = e.currentTarget.href;
   if (location.href !== homeURL) history.replaceState(null, '', homeURL);
   window.scrollTo({ top: 0, behavior: 'instant' });
+  Fx.enter(document.querySelector('.hero'), { y: 14, ms: 420 });
 });
 $('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
 $('hwOpen').addEventListener('click', () => HW.open());
@@ -3847,12 +3979,15 @@ const HW = (() => {
   function render() {
     const el = $('hw'); if (!el || el.hidden) return;
     const k = weekStart();
-    el.innerHTML = '<section class="hw-sec"><div class="hw-top"><div><span class="kicker">LOA LOOKUP / 숙제</span><h2>이번 주 숙제</h2><p class="mute small">' + fmtDay(k) + ' 06:00 ~ ' + fmtDay(k + 7 * 86400e3) + ' 06:00 · ' + CREW.length + '명 모두 볼 수 있고, 고치기는 각자 본캐 비밀번호로 해요.</p></div></div>' +
+    const who = el.dataset.who; el.dataset.who = S.owner || '';
+    Fx.patch(el, '<section class="hw-sec"><div class="hw-top"><div><span class="kicker">LOA LOOKUP / 숙제</span><h2>이번 주 숙제</h2><p class="mute small">' + fmtDay(k) + ' 06:00 ~ ' + fmtDay(k + 7 * 86400e3) + ' 06:00 · ' + CREW.length + '명 모두 볼 수 있고, 고치기는 각자 본캐 비밀번호로 해요.</p></div></div>' +
       (S.msg ? '<p class="status' + (S.err ? ' err' : '') + '">' + esc(S.msg) + (S.saving ? ' …' : '') + '</p>' : S.saving ? '<p class="status">저장 중…</p>' : '') +
-      (S.loaded ? overview() + (S.owner ? '<div class="hw-detail">' + detail(S.owner) + '</div>' : '') : '<p class="mute">불러오는 중…</p>') + '</section>';
+      (S.loaded ? overview() + (S.owner ? '<div class="hw-detail">' + detail(S.owner) + '</div>' : '') : '<p class="mute">불러오는 중…</p>') + '</section>');
+    if (who !== undefined && who !== (S.owner || '')) Fx.enter(el.querySelector('.hw-detail'), { y: 14, ms: 320 });
   }
   function open(owner) {
-    $('res').hidden = true; $('co').hidden = true; $('hw').hidden = false; document.body.classList.add('compact');
+    $('res').hidden = true; $('co').hidden = true; const fresh = $('hw').hidden; $('hw').hidden = false; document.body.classList.add('compact');
+    if (fresh) Fx.enter($('hw'), { y: 18, ms: 380 });
     if (owner) S.owner = owner;
     if (!S.loaded) load(); else render();
     if (S.owner) roster(S.owner);
@@ -4430,6 +4565,22 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .gear-controls input{background:#a3a29d}.gear-controls input:checked{background:var(--ver)}
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
+/* 움직임 */
+html{overflow-x:clip}#panel{overflow-anchor:none}
+.nav,.tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:#e3e2df}
+button,summary,.chip,.ghost,.primary,.links a,input,select,textarea{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease,transform .16s cubic-bezier(.22,.8,.26,1);-webkit-tap-highlight-color:transparent}
+button:not(:disabled):active{transform:scale(.97)}.lb-line:not(:disabled):active,.hrow:active,.sib:active{transform:scale(.99)}.tab:not(:disabled):active{transform:none;opacity:.6}
+.meter i,.co-views button,.bp-bar i{transition:width .5s cubic-bezier(.22,.8,.26,1),background-color .2s,color .2s}
+.tab[aria-selected=true]::after{transform:scaleX(0)}.tabs .ink{position:absolute;left:0;bottom:11px;height:3px;width:0;background:var(--ver);pointer-events:none;transition:transform .34s cubic-bezier(.22,.8,.26,1),width .34s cubic-bezier(.22,.8,.26,1);will-change:transform}
+.rv{transform:translateY(10px);transition:opacity .32s ease-out var(--d,0ms),transform .32s cubic-bezier(.22,.8,.26,1) var(--d,0ms)}.rv.in{transform:none}
+#fxbar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:50;background:var(--ver);transform:scaleX(0);transform-origin:left;opacity:0;pointer-events:none;transition:opacity .3s ease .12s,transform .2s ease}
+.busy #fxbar{opacity:1;transform:scaleX(.9);transition:opacity .1s,transform 6s cubic-bezier(.08,.7,.2,1)}
+#res{transition:opacity .22s ease}.busy #res{opacity:.55}
+dialog[open]{animation:fxdlg .28s cubic-bezier(.22,.8,.26,1)}dialog[open]::backdrop{animation:fxfade .24s ease}dialog::backdrop{backdrop-filter:none;transition:opacity .14s}dialog.closing::backdrop{opacity:0}
+.ark-float:not([hidden]){animation:fxfade .16s ease}
+details[open]>summary~*{will-change:auto}
+@keyframes fxdlg{from{opacity:0;transform:translate3d(0,16px,0) scale(.98)}}@keyframes fxfade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none!important}}
 /* 전투 평가 기준표 */
 .bench{background:var(--glass);border-radius:var(--r);padding:18px 24px;margin:14px 0 22px;word-break:keep-all;line-height:1.6}.bench summary{cursor:pointer;font-size:17px;font-weight:600;letter-spacing:-.03em}.bench p{font-size:14px;color:var(--slate);margin:12px 0 0!important}.bench p b{color:var(--ink)}
 .bench-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.bench-g div{background:var(--plate);border-radius:10px;padding:12px 14px}.bench-g b{font-size:24px;font-weight:540;line-height:1.1;color:var(--ver);margin-right:8px}.bench-g span{font-size:14px;font-weight:600}.bench-g small{display:block;font-size:13px;color:var(--slate);margin-top:4px}

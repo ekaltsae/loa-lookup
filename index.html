@@ -2088,8 +2088,8 @@ function judgeSup(rec,b,v,eff,up){
  const u=rows.filter(x=>x.rate!=null),W=u.reduce((n,x)=>n+x.w,0),all=rows.reduce((n,x)=>n+x.w,0),buff=W?u.reduce((n,x)=>n+x.w*Math.min(100,x.rate),0)/W:null,o=opScore(supOps(b.cls,rec,active));
  return {rows,buff,...o,active,coverage:100*W/all,all,measured:B.measured,score:buff==null?null:o.op==null?buff:.8*buff+.2*o.op};
 }
-function bench(a,b){
- const ex=dealer(a),c=ex.ctx,B=BENCH,out=[];
+function bench(a,b,ex=dealer(a)){
+ const c=ex.ctx,B=BENCH,out=[];
  const cut=get(c.gridTxt.join(' '),/권왕태세 상태 진입 시 충격 스킬의 재사용 대기시간이 ([\d.]+) ?초 감소/);
  const main=new Set((b?.share||[]).map(l=>l.match(/^(.*?)(?: ×\d+)? — .*피해의 ([\d.]+)%/)).filter(m=>m&&+m[2]>=2).map(m=>m[1]));
  for(const s of ex.skills){
@@ -2257,6 +2257,15 @@ function live(){
     const d=Expect.dealer(a),ref=byClass(cls);
     const skills=d.skills.map((s,id)=>{const q=d.ctx.sura?SURA[s.name]&&{low:SURA[s.name][0],high:SURA[s.name][1]}:ref?.skills.find(x=>x.name===(s.of||s.name));return {...s,id,path:q?.path,low:q?.low||0,high:q?.high||0,ref:!!q}});
     if(skills.length)v={skills,ctx:d.ctx,cls,known:d.ctx.known};
+    // 권왕: 쿨타임이 아니라 권왕태세 사이클로 쓴다. 전투 분석의 채점 기준과 같은 간격으로 DPS와 딜지분을 낸다
+    if(v&&cls==='브레이커'&&!d.ctx.sura&&d.ctx.styles['권왕파천무']){
+     const goal=new Map(Expect.bench(a,DEAL.chars[current],d).skills.map(x=>[x.name,x]));
+     for(const s of skills){const g=goal.get(s.name);if(s.awake||!g?.every)continue;
+      s.turn={every:g.every,own:s.cool>.5?s.cool:null,king:g.kind==='gauge',alt:s.name==='천왕지무'&&skills.some(x=>x.name==='성운멸쇄권')};s.dps=s.hit/g.every}
+     const sum=skills.reduce((n,s)=>n+(s.turn&&!s.turn.alt?s.dps:0),0);
+     for(const s of skills)if(s.turn&&!s.turn.alt)s.share=100*s.dps/sum;
+     v.stance=Expect.BENCH.STANCE;
+    }
    }
   }
  }catch(e){console.warn('기대 피해 계산 실패',e)}
@@ -2277,7 +2286,7 @@ function chart(p,mode,selected){
   const width=100*value(s)/scale;
   const interval=s.high&&width?`<i style="left:${width*s.low/100}%;width:${width*(s.high-s.low)/100}%"></i>`:'';
   return `<button type="button" data-lbskill="${esc(s.name)}" class="lb-line ${k&&group(list[k-1])!==group(s)?'lb-split':''}" aria-pressed="${s===who}">
-   <span>${pic(s)}${esc(s.name)}</span><span class="lb-track"><b style="width:${width}%"></b>${interval}</span><strong>${s[mode]?man(s[mode]):'—'}</strong></button>`;
+   <span>${pic(s)}${esc(s.name)}</span><span class="lb-track"><b style="width:${width}%"></b>${interval}</span><strong>${s[mode]?man(s[mode]):'—'}${mode==='dps'&&s.share?`<small>${fixed(s.share,1)}%</small>`:''}</strong></button>`;
  }).join('');
  return {bar,who};
 }
@@ -2289,7 +2298,7 @@ function formula(p,s){
   <p>1회 기대 피해 = 툴팁 피해 × 스킬 배율 × 공통 배율 × 치명 기대값 × 보정</p>
   <h4>${esc(s.name)}</h4><div class="lb-fx">${line(s.proxy?'기준 피해(같은 직업 스킬 툴팁으로 환산)':'툴팁 피해(타수 합)',Math.round(s.base*(s.proxy?s.fit:1)).toLocaleString('ko-KR'))}${s.parts.map(([k,v])=>line(k,x3(v))).join('')}${line('치명 기대값(적중률 '+fixed(s.crit,1)+'%)',x3(s.critF))}${line('보정',x3(s.K*(s.proxy?1:s.fit)))}</div>
   <h4>공통 배율 ${x3(p.ctx.G)}</h4><div class="lb-fx">${p.ctx.parts.map(([k,v])=>line(k,x3(v))).join('')}</div>
-  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ ${s.mode?'실효 쿨타임':'재사용 대기시간'}${s.cool>.5?'('+fixed(s.cool,1)+'초)':''}이에요.</p></details>`;
+  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ ${s.turn?'레이드 채점 기준의 사용 간격('+fixed(s.turn.every,1)+'초)':(s.mode?'실효 쿨타임':'재사용 대기시간')+(s.cool>.5?'('+fixed(s.cool,1)+'초)':'')}이에요.</p></details>`;
 }
 function phase(p){
  const l=p.skills.filter(s=>s.mode);if(!l.length)return '';
@@ -2299,6 +2308,17 @@ function phase(p){
   <table><thead><tr><th>스킬</th><th>쿨타임</th><th>모드당</th><th>실효 쿨</th><th>유효율</th></tr></thead><tbody>
   ${l.map(s=>`<tr><td>${esc(s.name.replace('포격 : ',''))}</td><td>${fixed(s.mode.cool,1)}초</td><td>${s.mode.wait?fixed(1/s.mode.uses,1)+'번에 1회':s.mode.uses+'회'}</td><td>${fixed(s.mode.every,1)}초</td><td><b>${fixed(s.mode.rate,0)}%</b></td></tr>`).join('')}</tbody></table>
   <p>100%는 쿨타임이 돌 때마다 바로 쓴 것과 같아요. 모드에 들어갈 때마다 쿨타임이 초기화돼서 100%를 넘을 수 있어요. 스틸 레인은 초기화되지 않고, 쿨타임이 끝나도 다음 모드까지 기다려요.${l.some(s=>s.mode.cut&&s.mode.uses>1)?' 집중포화는 포화 전차 코어 덕분에 곡사포를 쓴 뒤 한 번 더 써요.':''}</p></section>`;
+}
+function stanceHTML(p){
+ if(!p.stance)return '';
+ const real=new Map((DEAL.chars[current]?.fight?DEAL.chars[current].share||[]:[]).map(l=>l.match(/^(.*?)(?: ×\d+)? — .*피해의 ([\d.]+)%/)).filter(Boolean).map(m=>[m[1],+m[2]])),f=DEAL.chars[current]?.fight;
+ const l=p.skills.filter(s=>s.share>=.05).sort((a,b)=>b.share-a.share),T=p.stance;
+ const often=s=>{const n=s.turn.every/T;return s.turn.king?(n<1.05?'태세마다':fixed(n,0)+'번에 1회'):'쿨타임마다'};
+ return `<section class="lb-phase"><h4>레이드 기준 딜지분</h4>
+  <p>전투 분석 채점 기준과 같이 권왕태세를 ${T}초마다 열고, 그때마다 낙화와 풍랑을 한 번씩 쓴다고 봤어요.</p>
+  <table><thead><tr><th>스킬</th><th>사용</th><th>간격</th><th>기준 지분</th>${real.size?'<th>실전 지분</th>':''}</tr></thead><tbody>
+  ${l.map(s=>`<tr><td>${esc(s.name.replace('권왕십이식 : ',''))}</td><td>${often(s)}</td><td>${fixed(s.turn.every,1)}초</td><td><b>${fixed(s.share,1)}%</b></td>${real.size?`<td>${real.has(s.name)?fixed(real.get(s.name),1)+'%':'—'}</td>`:''}</tr>`).join('')}</tbody></table>
+  <p>각성기는 뺐고, 초각성 스킬은 성운멸쇄권만 넣었어요(천왕지무와 둘 중 하나만 써요).${real.size?' 실전 지분은 '+esc(f.content)+' 기록('+esc(f.date.slice(0,10))+')이고 각성기까지 포함한 비율이에요.':' 태세 간격은 왈왈의 벨가르딘 1관문 실측에서 만든 기준이에요.'}</p></section>`;
 }
 function supFormula(s){
  return `<details class="lb-formula"><summary>계산식 보기</summary><div class="lb-fx">
@@ -2334,6 +2354,7 @@ function render(){
    <div class="lb-title">${pic(who)}${esc(who.name)}</div>
    <div class="lb-value">${man(who.hit)} <small>기대 피해</small></div>
    <div class="lb-pair"><span>스킬 DPS</span><b>${who.dps?man(who.dps):'—'}</b></div>
+   ${who.turn?`${who.share?`<div class="lb-pair"><span>레이드 기준 지분</span><b>${fixed(who.share,1)}%</b></div>`:''}<div class="lb-pair"><span>사용 간격</span><b>${fixed(who.turn.every,1)}초</b></div>`:''}
    ${who.mode?`<div class="lb-pair"><span>실효 쿨타임</span><b>${fixed(who.mode.every,1)}초</b></div><div class="lb-pair"><span>쿨타임 유효율</span><b>${fixed(who.mode.rate,0)}%</b></div>`:''}
    ${!p.saved&&!p.known?'<div class="lb-diff">이 직업·빌드는 역산 자료가 없어요. 직업 전용 효과가 빠져 실제보다 낮을 수 있으니 스킬끼리 비교할 때만 참고하세요.</div>':''}
    ${DEAL.chars[current]?'<button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>':''}
@@ -2342,7 +2363,7 @@ function render(){
    <div class="lb-tools"><div class="lb-mode">${switcher}</div>${range?'<span><i></i> 평균　<b></b> 95% 예측구간</span>':''}</div>
    ${cpRow}${bar}
    <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''}${p.skills.some(x=>!x.dps)?' —는 재사용 대기시간으로 DPS를 낼 수 없는 스킬이에요.':''}</p>
-   ${phase(p)}${formula(p,who)}
+   ${phase(p)}${stanceHTML(p)}${formula(p,who)}
   </div>
  </div>`;
 }
@@ -4723,6 +4744,7 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
 /* 움직임 */
 html{overflow-x:clip}#panel{overflow-anchor:none}.hero{transition:none!important}
+.lb-line strong small{display:block;font-weight:500;font-size:12px;line-height:1.2;color:var(--slate)}
 a,button,summary,label,input,select{touch-action:manipulation}
 .newver{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));translate:-50% 0;z-index:40;border:0;border-radius:var(--rs);background:var(--dark);color:var(--on);padding:12px 18px;font:500 14px var(--font);white-space:nowrap}
 #pFresh{opacity:.75}

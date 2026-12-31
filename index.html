@@ -3249,6 +3249,39 @@ const Co = (() => {
         <div><dt>아티팩트</dt><dd>시즌 아티팩트는 시즌이 끝나면 사라지고, 영구 아티팩트는 남아요.</dd></div>
         <div><dt>연구 · 탐사</dt><dd>넣은 동료의 전투력이 높을수록 비용과 시간이 줄어요. 진행도는 시즌마다 초기화돼요.</dd></div></dl></section></div>`
   };
+  // 타이틀: 지역(1) · 고유(25) · 75 · 125레벨 네 줄. 종류는 고정이고 등급마다 수치만 바뀐다
+  // 등급 수치: 공지 예시 화면(일반·희귀·전설·유물)이 일정한 간격으로 올라 나머지 등급은 그 간격으로 계산
+  const TT = {
+    two: { cd: ['치명타 피해', '+30%'], cr: ['치명타 적중률', '+15%'], ad: ['추가 피해', '+10%'] },
+    t75: { 에아달린: 'ad', 라하르트: 'ad', 아델: 'cr', 다르시: 'cd', 아르노: 'cr', 니나브: 'cd', 검은이빨: 'cr', 유즈: 'cr', 티엔: 'ad', 아자키엘: 'cr', 바스키아: 'cd' },
+    land: { 베른: ['추가 피해', '1명 1.66%, 3명 5%'], 엘가시아: ['치명타 적중률', '1명 2.5%, 3명 7.5%'], 로웬: ['무력화 · 치명타 피해', '3명 7.5% · 15%'], 림레이크: ['공격 속도 · 치명타 피해', '1명 2.5% · 5%'], 바다: ['공격력 · 방어력', '혼자일 때 4%'] },
+    uname: { 니나브: ['천공의 바람', '고대 등급이면 50%'], 라하르트: ['태양의 기사단장', '고대 등급이면 +20%'] },
+    grade: [['일반', 24], ['고급', 21], ['희귀', 18], ['영웅', 16], ['전설', 12], ['유물', 5], ['고대', 4]],
+    tag: [['강인한', '공격력 +100', '갈기파도 항구 네리아, 욤, 하템, 루드벡'], ['기세 좋은', '공격력 증폭 +1%', '루테란 성 네리아, 파파, 나비'], ['매서운', '추가 피해 +1%', '벨루마테, 키르케, 판다푸푸'], ['예리한', '치명타 적중률 +1%', '위대한 성 네리아, 기드온, 페일린'], ['재빠른', '공격 속도 +1%', '슈테른 네리아, 코니, 키에사, 나루니, 샐리'], ['능숙한', '연구 시간 −1%', '유클리드, 칼리나리 네리아, 토토이끼'], ['알뜰한', '연구 비용 −1%', '로잘린 베디체, 칸다리아 네리아, 아나벨, 사피아노, 창조의 알'], ['부지런한', '탐사 생산량 +1%', '레온하트 네리아, 포포, 참크리']]
+  };
+  VIEW.title = () => {
+    const cell = (lv, name, eff, sub, k) => `<div><em>${lv}</em><b>${name}</b><span>${k ? w(k) : ''}${eff}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const v = (a, b, i, d) => { const x = a + (b - a) * i / 6; return (Number.isInteger(x) ? x : +x.toFixed(d)) + '%'; };
+    const g = TT.grade;
+    return `<p class="co-lead">타이틀은 동료마다 네 줄이에요. 종류는 정해져 있고, 125레벨부터 재료를 써서 수치를 다시 뽑을 수 있어요. 아래 수치는 처음 받는 일반 등급 기준이에요.</p>
+      <div class="co-tt">${RANK.deal.map(([n]) => { const c = C[n], u = c.u, un = TT.uname[n], two = TT.two[TT.t75[n]], ld = TT.land[c.land]; return `<article><h3>${n} ${grade(c.g)}</h3><div class="tt4">
+        ${cell('1레벨', '#' + c.land, ld[0], ld[1])}${cell('25레벨', un ? un[0] : '고유 효과', u[1] + ' ' + u[2], [u[3], un && un[1]].filter(Boolean).join('<br>'), u[0])}${cell('75레벨', '#' + two[0], two[0] + ' ' + two[1])}${cell('125레벨', '#' + c.el + '속성', c.el + '속성 피해 +10%')}</div></article>`; }).join('')}</div>
+      <div class="co-rules">
+        <section><h3>등급별 확률과 수치</h3><p>한 줄마다 따로 뽑아요.</p><table class="co-t g"><thead><tr><th>등급</th><th>확률</th><th>치명타 피해</th><th>속성 피해</th><th>엘가시아 3명</th></tr></thead><tbody>${g.map(([n, p], i) => `<tr><td>${n}</td><td>${p}%</td><td>${v(30, 45, i, 1)}</td><td>${v(10, 15, i, 2)}</td><td>${v(7.5, 15, i, 2)}</td></tr>`).join('')}</tbody></table>
+          <p>공지 예시 화면에 나온 등급이 일정한 간격으로 올라서, 나머지는 그 간격으로 계산했어요. 치명타 적중률과 추가 피해도 같은 비율이라면 고대에서 22.5%, 15%예요.</p></section>
+        <section><h3>다시 뽑는 방법</h3><dl class="wide">
+          <div><dt>조건</dt><dd>동료 125레벨부터</dd></div>
+          <div><dt>한 번 비용</dt><dd>성장의 비약 1,700개와 500골드. 공지의 129레벨 니나브 예시예요.</dd></div>
+          <div><dt>결과 선택</dt><dd>새 결과는 네 줄을 모두 받거나 모두 버려요. 좋은 줄만 고를 수 없어요.</dd></div>
+          <div><dt>잠금권</dt><dd>지금 가진 줄을 고정해요. 1줄은 1개, 2줄은 3개, 3줄은 7개가 들어요.</dd></div>
+          <div><dt>평균 횟수</dt><dd>원하는 한 줄이 고대가 되기까지 25번, 유물 이상은 11번이에요.</dd></div></dl></section>
+        <section><h3>먼저 고정하면 좋은 줄</h3><dl class="wide">
+          <div><dt>고유 효과</dt><dd>라하르트, 에아달린, 다르시, 유즈, 아자키엘. 나나 파티 전체가 강해지는 줄이라서요. 에아달린은 내가 딜러일 때만이에요.</dd></div>
+          <div><dt>속성 피해</dt><dd>고유 효과가 본인에게만 붙는 동료. 항상 적용되고 조건이 없어요.</dd></div>
+          <div><dt>지역</dt><dd>같은 지역 셋을 모았을 때만 값이 커요.</dd></div></dl><p>효과가 닿는 범위를 보고 정한 순서예요. 실제로 돌려 본 기록은 아직 없어요.</p></section>
+        <section><h3>원정대 동료의 첫 타이틀</h3><p>동료 원정대 안에서만 적용돼요.</p><ul class="co-tag">${TT.tag.map(([t, e, n]) => `<li><div><b>#${t}</b><span>${e}</span></div><p>${n}</p></li>`).join('')}</ul></section>
+      </div>`;
+  };
   // 시즌: 2026-12-23 공지 기준. gone 다음 시즌에 초기화 · keep 공지에 유지로 적혔거나 초기화 목록에 없음 · ask 공지에 안내가 없음
   const SEASON = {
     end: Date.UTC(2027, 2, 17),
@@ -3267,11 +3300,11 @@ const Co = (() => {
         <section class="todo"><h3>시즌이 끝나기 전에</h3><ol><li><b>쌓인 보상 받기</b><span>시즌이 끝나면 토벌과 탐사 보상을 받을 수 없어요.</span></li><li><b>토벌 단계 올리기</b><span>마지막 단계에 따라 동료 원정대 주화를 받아요.</span></li><li><b>비약은 동료 레벨에 쓰기</b><span>동료 레벨은 초기화 목록에 없어요.</span></li></ol></section>
       </div>`;
   };
-  const VIEWS = [['combo', '추천 조합'], ['fight', '전투 동료 순위'], ['exp', '원정대 동료 순위'], ['rule', '효과 규칙'], ['season', '시즌 정보']];
+  const VIEWS = [['combo', '추천 조합'], ['fight', '전투 동료 순위'], ['exp', '원정대 동료 순위'], ['title', '타이틀'], ['rule', '효과 규칙'], ['season', '시즌 정보']];
   function html() {
     return `<div class="co"><div class="co-top"><h2>전투 동료</h2><p>파티에는 동료 3명, 그중 서포터는 1명까지 넣을 수 있어요.</p></div>
       <div class="co-views" role="group" aria-label="보기">${VIEWS.map(([k, l]) => `<button type="button" data-cov="${k}" aria-pressed="${st.view === k}">${l}</button>`).join('')}</div>
-      ${st.view === 'fight' ? `<p class="co-key"><span>${w('me')}내 캐릭터</span><span>${w('pt')}파티 전체</span><span>${w('en')}적이 약해짐</span><span>${w('co')}그 동료만</span></p>` : ''}
+      ${st.view === 'fight' || st.view === 'title' ? `<p class="co-key"><span>${w('me')}내 캐릭터</span><span>${w('pt')}파티 전체</span><span>${w('en')}적이 약해짐</span><span>${w('co')}그 동료만</span></p>` : ''}
       <div class="co-body">${VIEW[st.view]()}</div>
       <p class="co-foot">2026년 12월 30일 기준. 수치는 인벤 정리글과 공식 가이드, 순위와 조합은 정리글의 계산값과 가디언 프론티어 딜 지분 기록을 함께 본 추정이에요.</p></div>`;
   }
@@ -4226,6 +4259,11 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .co-rules dl div{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--hair)}.co-rules dl div:first-child{border:0;padding-top:0}.co-rules dl div:last-child{padding-bottom:0}
 .co-rules dt{font-size:24px;font-weight:500;letter-spacing:-.04em;line-height:1.1}.co-rules dd{font-size:14px;color:var(--slate)}.co-rules dd b{display:block;color:var(--ink);font-size:15px;font-weight:600}
 .co-rules dl.wide div{grid-template-columns:92px 1fr}.co-rules dl.wide dt{font-size:15px;font-weight:600;letter-spacing:-.02em;line-height:1.55}
+.co-tt{display:grid;gap:8px}.co-tt article{background:var(--glass);border-radius:var(--r);padding:20px 24px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;align-items:start}.co-tt h3{font-size:18px}
+.co-tt .tt4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}.co-tt em{display:block;font-style:normal;font-size:13px;color:var(--slate);margin-bottom:2px}.co-tt b{display:block;font-weight:600;font-size:15px;letter-spacing:-.02em}.co-tt .tt4 span{display:flex;align-items:flex-start;gap:7px;font-size:14px;margin-top:3px}.co-tt .co-w{width:34px;padding:4px 0;margin-top:1px}.co-tt small{display:block;font-size:13px;color:var(--slate);margin-top:3px;line-height:1.5}
+.co-t.g td:first-child{font-weight:600}.co-t.g tr:last-child td{color:var(--arc);font-weight:600}
+.co-tag{display:grid}.co-tag li{padding:12px 0;border-top:1px solid var(--hair)}.co-tag li:first-child{border:0;padding-top:0}.co-tag div{display:flex;justify-content:space-between;gap:12px}.co-tag b{font-weight:600}.co-tag span{font-variant-numeric:tabular-nums}.co-tag p{font-size:14px;color:var(--slate);margin-top:2px!important}
+@media(max-width:860px){.co-tt article{grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 18px}.co-tt .tt4{grid-template-columns:1fr 1fr;gap:16px}}
 .co-sn-top{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;background:var(--dark);color:var(--on);border-radius:var(--r);padding:22px 24px}.co-sn-top p{color:#b4b3ae;font-size:14px;margin-top:3px}.co-sn-top>b{font-size:34px;font-weight:540;letter-spacing:-.045em;line-height:1.1;color:var(--mark)}
 .co-sn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.co-sn section{background:var(--glass);border-radius:var(--r);padding:24px;border-top:4px solid var(--hair)}
 .co-sn .gone{border-top-color:var(--ver)}.co-sn .keep{border-top-color:#2f7d4f}.co-sn .gone h3{color:var(--arc)}.co-sn .keep h3{color:#24653f}

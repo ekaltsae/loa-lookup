@@ -2452,7 +2452,7 @@ $('panel').addEventListener('click',e=>{
 
 
 function labHTML(){
-  if(!Object.hasOwn(DEAL.chars,current))return `<section class="calc"><section id="buildPanel">${BuildPanel.render()}</section>${MaxHit.html()}</section>`;
+  if(!Object.hasOwn(DEAL.chars,current))return `<section class="calc"><section id="buildPanel">${BuildPanel.render()}</section>${Ratio.html()}${MaxHit.html()}</section>`;
   const L=getLab(),b=L.b;
   ensureRecords(current);
   return `<section id="calc" class="calc">
@@ -2466,7 +2466,7 @@ function labHTML(){
     <section id="importForm" hidden>${brief('기존 조회 사이트에서 이 캐릭터의 원본 데이터를 복사해 붙여 넣으세요. 이 브라우저에서만 읽습니다. API 키는 입력하지 마세요.')}<textarea aria-label="캐릭터 원본 JSON" rows="4"></textarea>${btn('apply','불러오기')}<small id="jsonMsg"></small></section>
     </details>
     <section id="learned" tabindex="-1">${learnedHTML(b)}</section>
-    ${MaxHit.html()}
+    ${Ratio.html()}${MaxHit.html()}
     </section>`;
 }
 // 아크그리드 코어: 학습 때와 달라진 코어 안내와, 계산에 넣은 코어 효과 목록
@@ -4140,6 +4140,47 @@ const Growth = (() => {
   return { html, build, read, base, coreV };
 })();
 
+// ===== 허수 배율: 2분 DPS ÷ 전투력 ÷ 100,000 =====
+const Ratio = (() => {
+  const saved = store.get('loa-ratio', null) || {};
+  const cpNow = () => String(D?.armory?.ArmoryProfile?.CombatPower ?? '');
+  const me = () => saved[current] ||= { m: 'dps', v: '', sec: '120', cp: '' };
+  // '18.3억', '1조 2,000억', '1,833,337,652'를 모두 읽는다. 단위 없는 작은 수는 억으로 본다
+  function read(t) {
+    const s = String(t || '').replace(/[,\s]/g, ''); if (!s) return 0;
+    if (/^\d+(\.\d+)?$/.test(s)) { const n = +s; return n < 1e5 ? n * 1e8 : n; }
+    const m = s.match(/^(?:(\d+(?:\.\d+)?)조)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)만)?$/); if (!m || !(m[1] || m[2] || m[3])) return NaN;
+    return (+m[1] || 0) * 1e12 + (+m[2] || 0) * 1e8 + (+m[3] || 0) * 1e4;
+  }
+  const say = v => v >= 1e12 ? (v / 1e12).toFixed(2) + '조' : v >= 1e8 ? (v / 1e8).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '억' : Math.round(v / 1e4).toLocaleString('ko-KR') + '만';
+  function out() {
+    const s = me(), v = read(s.v), sec = num(s.sec), cp = num(s.cp || cpNow()), tot = s.m === 'tot';
+    const bad = Number.isNaN(v) ? '피해 값을 읽지 못했어요. 18.3억이나 1,833,337,652처럼 적어 주세요.' : !v ? (tot ? '전투 분석기의 총 피해를 넣어 주세요.' : '전투 분석기의 DPS를 넣어 주세요.') : tot && !(sec > 0) ? '측정 시간을 넣어 주세요.' : !(cp > 0) ? '전투력을 넣어 주세요.' : '';
+    if (bad) return `<div class="rt-num">–</div><p>${bad}</p>`;
+    const dps = tot ? v / sec : v;
+    return `<div class="rt-num">${(dps / cp / 1e5).toFixed(2)}<small>배율</small></div><dl><div><dt>DPS</dt><dd>${say(dps)}</dd></div><div><dt>전투력 1당 DPS</dt><dd>${Math.round(dps / cp).toLocaleString('ko-KR')}</dd></div></dl>`;
+  }
+  function html() {
+    if (!D?.armory || D.example || Expect.support(D.armory) || isSup(current)) return '';
+    const s = me(), tot = s.m === 'tot', f = (k, l, v, ph, mode) => `<label class="rt-f"><span>${l}</span><input data-rt="${k}" value="${esc(v)}" placeholder="${ph}" inputmode="${mode}" autocomplete="off"></label>`;
+    return `<section class="rt" id="ratio"><h2>허수 배율 측정기</h2><div class="rt-grid"><div class="rt-in">
+      <div class="rt-mode" role="group" aria-label="입력 방식"><button type="button" data-rtm="dps" aria-pressed="${!tot}">DPS로</button><button type="button" data-rtm="tot" aria-pressed="${tot}">총 피해로</button></div>
+      ${f('v', tot ? '총 피해' : 'DPS', s.v, tot ? '예: 2,200억' : '예: 18.3억', 'text')}
+      ${tot ? f('sec', '측정 시간(초)', s.sec, '120', 'decimal') : ''}
+      ${f('cp', '전투력', s.cp || cpNow(), '예: 12,448.07', 'decimal')}</div>
+      <div class="rt-out" aria-live="polite">${out()}</div></div>
+      <p class="mute small">DPS ÷ 전투력 ÷ 100,000이에요. 수련장에서 2분 동안 측정한 값을 넣어 주세요. 1부와 2부는 전투력 기준이 달라서 2부 기록끼리만 비교할 수 있어요.</p></section>`;
+  }
+  const show = () => { const o = document.querySelector('#ratio .rt-out'); if (o) o.innerHTML = out(); store.set('loa-ratio', saved); };
+  $('panel').addEventListener('input', e => { const k = e.target.dataset?.rt; if (!k) return; const v = e.target.value.trim(); me()[k] = k === 'cp' && num(v) === num(cpNow()) ? '' : v; show(); });
+  $('panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-rtm]'); if (!b || me().m === b.dataset.rtm) return;
+    const s = me(), v = read(s.v), sec = num(s.sec) || 120; s.m = b.dataset.rtm; if (v > 0) s.v = say(s.m === 'tot' ? v * sec : v / sec);
+    const el = $('ratio'); el.outerHTML = html(); store.set('loa-ratio', saved); $('ratio').querySelector(`[data-rtm="${s.m}"]`).focus({ preventScroll: true });
+  });
+  return { html, read };
+})();
+
 // ===== 최대 피해: 켠 효과를 모두 받았을 때 스킬 한 번의 피해 =====
 // 엔진(Expect.dealer)이 내 세팅의 피해를, 여기서는 파티·소모품·성장 상한이 얹는 배율을 계산한다
 const MaxHit = (() => {
@@ -5234,6 +5275,15 @@ html{overflow-x:clip}#panel{overflow-anchor:none}.hero{transition:none!important
 .gw-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px}.gw-top h2{margin:0;font-size:clamp(30px,4.4vw,52px);letter-spacing:-.05em;font-weight:500;line-height:1.05}.gw-top p{margin:8px 0 0;color:var(--slate)}
 .gw-cp{background:var(--dark);color:var(--on);border-radius:var(--r);padding:14px 20px}.gw-cp span{display:block;font-size:13px;opacity:.75}.gw-cp b{font:500 26px/1.2 var(--num);letter-spacing:-.03em;color:var(--mark);font-variant-numeric:tabular-nums}
 .gw-body{margin-top:30px}.gw-h{margin:30px 0 12px}.gw-h:first-child{margin-top:0}.gw-h h3{margin:0;font-size:21px;font-weight:600;letter-spacing:-.03em}.gw-h p{margin:5px 0 0;font-size:14px;color:var(--slate);word-break:keep-all}
+.rt{margin:44px 0 8px}.rt>h2{font-size:clamp(24px,2.6vw,34px);font-weight:540;letter-spacing:-.045em;margin:0 0 18px}.rt>p{margin:12px 2px 0;word-break:keep-all;line-height:1.6}
+.rt-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.rt-in{display:grid;gap:14px;align-content:start;padding:20px;border-radius:var(--r);background:var(--glass)}
+.rt-mode{display:flex;gap:4px;justify-self:start;padding:3px;border-radius:10px;background:var(--plate)}.rt-mode button{border:0;background:none;color:var(--ink);font:600 13px var(--font);padding:10px 14px;min-height:40px;border-radius:8px;cursor:pointer}.rt-mode button[aria-pressed=true]{background:var(--dark);color:var(--on)}
+.calc .rt-f{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:center;gap:10px;margin:0;font-size:14px;color:var(--ink)}.calc .rt-f input{width:100%;min-width:0;height:46px;margin:0;padding:0 14px;border:1px solid var(--hair);border-radius:var(--rs);color:var(--ink);font:500 16px var(--num)}
+.rt-out{display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:22px;border-radius:var(--r);background:var(--dark);color:var(--on);min-height:200px}.rt-out p{margin:0;font-size:14px;line-height:1.6;color:#c9c8c2;word-break:keep-all}
+.rt-num{font:500 clamp(54px,6.4vw,84px)/1 var(--num);letter-spacing:-.05em;font-variant-numeric:tabular-nums}.calc .rt-num small{display:inline;margin-left:10px;font:600 16px var(--font);letter-spacing:0;color:var(--mark)}
+.rt-out dl{margin:0}.rt-out dl div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid #4a4a47;font-size:14px}.rt-out dt{color:#b4b3ae}.rt-out dd{margin:0;font:600 14px var(--num)}
+@media(max-width:760px){.rt-grid{grid-template-columns:1fr}.rt-in,.rt-out{padding:18px}}
 .mx{margin:44px 0 8px}.mx>h2{font-size:clamp(24px,2.6vw,34px);font-weight:540;letter-spacing:-.045em;margin:0 0 18px;word-break:keep-all}
 .mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
 .mx-show{display:flex;flex-direction:column;min-width:0;padding:22px;border-radius:var(--r);background-color:var(--dark);background-image:linear-gradient(0deg,var(--dark) 60%,#23232200),radial-gradient(#565652 1px,transparent 1.4px);background-size:auto,22px 22px;background-position:0 0,11px 11px;color:var(--on)}

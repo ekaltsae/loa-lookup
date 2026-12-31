@@ -1607,6 +1607,13 @@ const Combat = (() => {
       mark:hasMark?+(v0('낙인')*(1+(B0+q.brand)/100)/(1+B0/100)).toFixed(3):0,grid:hasMark?+Math.max(0,v0('아크그리드')+q.taken).toFixed(3):0,skill:v0('스킬 피해'),support:v0('지원'),
       first:+(v0('피증1')*sp*fd).toFixed(3),second:+(v0('피증2')*fp).toFixed(3),wing:+(v0('피증3')*sp*fd).toFixed(3),polish:v0('연마'),
       낙인:100,공증:100,피증1:100,피증2:100};
+    const s=a&&Expect.support(a);
+     if(s){ // 지금 조회한 장비로 계산한 값으로 모두 바꾼다
+       const n=(x,k=3)=>+x.toFixed(k),wing=v0('피증3')>0?n(2.4*sp*1.0128):0;
+       Object.assign(v,{flat:Math.round(s.atk),base0:v.base,ally0:v.ally,allyX:n(s.allyAtk+s.src[2]-v.ally),skill:n(s.sd+s.sp),support:s.always,polish:n((pct(s.ga)*pct(s.hu)-1)*100)});
+       if(hasMark){v.mark=n(10*(1+s.brandP/100));v.grid=n(s.taken)}
+       if(s.id){v.first=n(s.id-wing);v.wing=wing;v.second=n(s.two)}
+     }
     return {b,f,v,people:[0,1,2].map((i)=>({name:'딜러 '+(i+1),atk:1100000,amount:null,before:null,eligible:100}))};
   }
   function multiplier(v,atk){
@@ -2002,6 +2009,8 @@ function dealer(a,x){
 }
 // 서포터: 아군 버프 수치를 공격력으로 환산
 const SUP={발키리:{id:'빛의 해방',two:'신의 증명',sup:'빛의 지원'},도화가:{id:'저무는 달',two:'묵법 : 미르 새김',sup:'먹물 지원'},바드:{id:'용맹의 세레나데',two:'아리아',sup:'음표 지원'},홀리나이트:{sup:'지원 효과'}};
+// 스펙과 상관없는 환산 계수. 12/30 버프력 화면(초구·밍삐)의 수치로 역산했고 오차는 0.2% 안팎
+const SUPK={atk:1.686,pow:1.349};
 function support(a){
  const cls=a.ArmoryProfile?.CharacterClassName,cf=SUP[cls];if(!cf)return null;
  const styles=(a.ArkPassive?.Styles||[]).filter(s=>s.IsLearned).map(s=>flat(s.Tooltip)).join(' ');
@@ -2012,25 +2021,26 @@ function support(a){
  const eq=(a.ArmoryEquipment||[]).map(e=>flat(e.Tooltip)).join(' '),sum=re=>[...eq.matchAll(re)].reduce((s,m)=>s+ +m[1],0);
  const base=get(tip('공격력').replace(/,/g,''),/기본 공격력은 ([\d.]+)/),own=N(st('공격력')?.Value)||base;
  const skills=a.ArmorySkills||[],txt=skills.map(s=>[clean(s.Name),flat(s.Tooltip),(s.Tripods||[]).filter(t=>t.IsSelected).map(t=>clean(t.Tooltip)).join(' ')]);
- const src=txt.filter(([,t])=>/시전자의 기본 공격력의/.test(t)).map(([n,t,r])=>[n,get(t,/기본 공격력의 ([\d.]+)%/)*pc(get(r,/기본 공격력에 기반한 공격력 증가 효과가 ([\d.]+)%/))]).sort((x,y)=>y[1]-x[1])[0]||['',0];
  const allyAtk=arkAtk+get(tip('기량'),/공격력 강화 효과가 ([\d.]+)%/)+ge(/아군 공격력? ?강화/)+core('allyAtk');
+ // 공격력 버프 스킬 [이름, 기본 배율, 보석 지원 효과]: 보석은 아공강과 합연산이라 둘을 함께 본 값이 가장 큰 스킬을 쓴다
+ const src=txt.filter(([,t])=>/시전자의 기본 공격력의/.test(t)).map(([n,t,r])=>[n,get(t,/기본 공격력의 ([\d.]+)%/)*pc(get(r,/기본 공격력에 기반한 공격력 증가 효과가 ([\d.]+)%/)),get(t,/지원 효과 ([\d.]+)% 증가/)]).sort((x,y)=>y[1]*pc(allyAtk+y[2])-x[1]*pc(allyAtk+x[2]))[0]||['',0,0];
  const allyDmg=ge(/아군 피해(?:량)? ?강화/)+core('allyDmg');
  const brandP=get(styles,/낙인력이 ([\d.]+)%/)+ge(/^낙인력/)+core('brand');
- const atk=base*src[1]/100*pc(allyAtk+10)*1.6825; // +10: 공격력 버프 보석의 지원 효과(아공강과 합연산)
+ const atk=base*src[1]/100*pc(allyAtk+src[2])*SUPK.atk;
  const brand=(pc(10*pc(brandP))*pc(core('taken'))-1)*100;
  const always=get(styles,/적에게 주는 피해량이 ([\d.]+)% 증가하고, 공격 및 이동/)||8;
- const sd=sum(/스킬 피해 지원 \+([\d.]+)%/g),sp=sum(/스킬 위력 지원 \+([\d.]+)%/g)*1.349;
+ const sd=sum(/스킬 피해 지원 \+([\d.]+)%/g),sp=sum(/스킬 위력 지원 \+([\d.]+)%/g)*SUPK.pow;
  const sup=(pc(always)*pc(sd+sp)-1)*100,ga=sum(/가호 \+(\d+)/g)/100,hu=sum(/성흔 \+(\d+)/g)/100;
  const steady=(1+atk/own)*pc(brand)*pc(sup)*pc(ga)*pc(hu);
- let id=0,two=0;
+ let id=0,two=0,gem=0;
  if(cf.id){
-  const spec=get(tip('특화'),/버프 효율이 ([\d.]+)%/),gem=Math.max(0,...skills.filter(s=>/^(신앙|음양|세레나데) 스킬$/.test(clean(s.Name))).map(s=>get(flat(s.Tooltip),/지원 효과 ([\d.]+)% 증가/)));
+  const spec=get(tip('특화'),/버프 효율이 ([\d.]+)%/);gem=Math.max(0,...skills.filter(s=>/^(신앙|음양|세레나데) 스킬$/.test(clean(s.Name))).map(s=>get(flat(s.Tooltip),/지원 효과 ([\d.]+)% 증가/)));
   // 바드: 버블 소모 15%에 보석·아피강이 합연산, 세레나데 코드(메이저 코드)가 기본 효과의 20%를 더한다
   id=cls==='바드'?15*pc(allyDmg+gem)*pc(spec)+15*get(styles,/용맹의 세레나데 기본 효과의 ([\d.]+)%/)/100*pc(allyDmg):12*pc(allyDmg)*pc(gem)*pc(spec);
-  two=10*pc(allyDmg+core('skillBuff',cf.two));
+  two=(get(txt.find(x=>x[0]===cf.two)?.[1],/적에게 주는 피해(?:량)?(?:가|이) ([\d.]+)% 증가하는 효과/)||10)*pc(allyDmg+core('skillBuff',cf.two));
  }
  const burst=steady*(1+(id+two)/100);
- return {cf,own,atk,brand,always,sd,sp,sup,ga,hu,steady:(steady-1)*own,burst:id?(burst-1)*own:null,id,two,allyAtk,allyDmg,brandP,base,src};
+ return {cf,own,atk,brand,always,sd,sp,sup,ga,hu,steady:(steady-1)*own,burst:id?(burst-1)*own:null,id,two,allyAtk,allyDmg,brandP,base,src,gem,taken:core('taken')};
 }
 // ===== 실전 평가 기준: 누구의 기록이든 지금 세팅에서 계산한 목표와 비교한다 =====
 // POWER: 실제 1회 피해 ÷ 파티 버프 없는 기대 피해. 왈왈 2.71 · 위잉 2.78 · 쿄뵤 2.73(2026-12-30 나이트메어 실측)의 평균
@@ -2242,7 +2252,7 @@ const view=new Map();
 const amount=x=>num(x)*(x.endsWith('억')?1e8:x.endsWith('만')?1e4:1);
 const icon=s=>`<img loading="lazy" alt="" src="https://cdn-lostark.game.onstove.com/efui_iconatlas/${s.path}.png">`;
 const man=v=>{const a=Math.abs(v);if(a>=1e8){const x=a/1e8;return (x>=100?Math.round(x).toLocaleString('ko-KR'):x>=10?x.toFixed(1):x.toFixed(2))+'억'}return Math.round(a/1e4).toLocaleString('ko-KR')+'만'};
-const plus=v=>'+'+(v/1e4>=100?Math.round(v/1e4):(v/1e4).toFixed(1))+'만';
+const plus=v=>'+'+(v/1e4).toFixed(1)+'만'; // 작은 상승도 보이게 소수 첫째 자리까지
 // 수라의 길 예측구간(현암 캡처의 막대에서 잰 근삿값)
 const SURA={'수라결 기본 공격':[98,103],'천왕지무':[97,112],'성운멸쇄권':[74,149],'파천섬광':[83,103],'진 파공권':[83,103],'비상격':[83,103],'천문격파':[83,103],'환무월명권':[90,105]};
 const byClass=cls=>Object.entries(profiles).find(([n,p])=>p.skills&&DEAL.chars[n]?.cls===cls)?.[1];
@@ -2325,11 +2335,11 @@ function stanceHTML(p){
 }
 function supFormula(s){
  return `<details class="lb-formula"><summary>계산식 보기</summary><div class="lb-fx">
-  ${line('공격력 버프','기본 공격력 '+Math.round(s.base).toLocaleString('ko-KR')+' × '+fixed(s.src[1],1)+'% × (1+아공강 '+fixed(s.allyAtk,1)+'%+보석 10%) × 1.683')}
+  ${line('공격력 버프','기본 공격력 '+Math.round(s.base).toLocaleString('ko-KR')+' × '+fixed(s.src[1],1)+'% × (1+아공강 '+fixed(s.allyAtk,1)+'%+보석 '+fixed(s.src[2],0)+'%) × 1.686')}
   ${line('낙인','10% × (1+낙인력 '+fixed(s.brandP,1)+'%), 코어 받는 피해와 곱')}
   ${line(s.cf.sup,fixed(s.always,0)+'%와 (스킬 피해 지원 + 스킬 위력 지원)을 곱')}
-  ${s.cf.id?line(s.cf.id,s.cf.id==='용맹의 세레나데'?'15% × (1+아피강 '+fixed(s.allyDmg,1)+'%+보석 지원 효과) × 특화, 메이저 코드 3% × (1+아피강)을 더함':'12% × (1+아피강 '+fixed(s.allyDmg,1)+'%) × 보석 지원 효과 × 특화')+line(s.cf.two,'10% × (1+아피강+코어 강화)'):''}
-  </div><p>상시 버프력 = 내 공격력 × [(1+공격력 버프÷내 공격력) × 낙인 × ${esc(s.cf.sup)} × 가호 × 성흔 − 1]${s.cf.id?'<br>순간 버프력은 여기에 (1+'+esc(s.cf.id)+'+'+esc(s.cf.two)+')를 곱해요.':''}</p></details>`;
+  ${s.cf.id?line(s.cf.id,s.cf.id==='용맹의 세레나데'?'15% × (1+아피강 '+fixed(s.allyDmg,1)+'%+보석 '+fixed(s.gem,0)+'%) × 특화, 메이저 코드 3% × (1+아피강)을 더함':'12% × (1+아피강 '+fixed(s.allyDmg,1)+'%) × (1+보석 '+fixed(s.gem,0)+'%) × 특화')+line(s.cf.two,'10% × (1+아피강+코어 강화)'):''}
+  </div><p>상시 버프력 = 내 공격력 × [(1+공격력 버프÷내 공격력) × 낙인 × ${esc(s.cf.sup)} × 가호 × 성흔 − 1]${s.cf.id?'<br>순간 버프력은 여기에 (1+'+esc(s.cf.id)+'+'+esc(s.cf.two)+')를 곱해요.':''}<br>각인은 이 수치에 들어가지 않아서, 각인으로 전투력이 오르면 버프력은 그대로예요.</p></details>`;
 }
 function render(){
  const p=live();if(!p)return empty;
@@ -2340,9 +2350,9 @@ function render(){
  if(s||p.buffs){
   const pc=v=>fixed(v,2)+'%';
   const rows=s?[['상시 버프력',plus(s.steady)],['공격력 버프',plus(s.atk)],['낙인',pc(s.brand)],[s.cf.sup,pc(s.sup)],['기본 효과',pc(s.always)],['스킬 피해 지원',pc(s.sd)],['스킬 위력 지원',pc(s.sp)],['가호',s.ga?pc(s.ga):null],['성흔',s.hu?pc(s.hu):null],['순간 버프력',s.burst?plus(s.burst):null],[s.cf.id,s.id?pc(s.id):null],[s.cf.two,s.two?pc(s.two):null]].filter(x=>x[1]):p.buffs;
-  const burst=rows.find(x=>x[0]==='순간 버프력');
+  const burst=rows.find(x=>x[0]==='순간 버프력'),was=s&&profiles[current]?.buffs?.[0]?.[1],g=was?100*(s.steady/amount(was)-1):0,ref=was&&[was,(g<0?'−':'+')+fixed(Math.abs(g),1)+'%'];
   return `<div class="lb-top"><h2>버프력</h2></div><div class="lb-card"><div class="lb-overview"><div class="lb-note">상시 버프력</div>
-   <div class="lb-value">${rows[0][1]} <small>공격력 환산</small></div>${burst?`<div class="lb-pair"><span>순간 버프력</span><b>${burst[1]}</b></div>`:''}
+   <div class="lb-value">${rows[0][1]} <small>공격력 환산</small></div>${burst?`<div class="lb-pair"><span>순간 버프력</span><b>${burst[1]}</b></div>`:''}${s&&ref?`<div class="lb-pair"><span>12월 30일보다</span><b>${ref[0]} → ${plus(s.steady)} (${ref[1]})</b></div>`:''}
    ${DEAL.chars[current]?'<button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>':''}</div>
    <div class="lb-chart">${cpRow}${rows.map(([k,v])=>`<div class="lb-buff ${k.endsWith('버프력')?'key':''}"><span>${esc(k)}</span><b>${v}</b></div>`).join('')}
    ${s?`<p class="lb-note">조회한 장비·특성·아크그리드로 지금 계산한 값이에요.${s.cf.id?'':' 이 직업은 역산 자료가 없어 아이덴티티와 순간 버프력은 빼고 보여 줘요.'}</p>`+supFormula(s):''}</div></div>`;

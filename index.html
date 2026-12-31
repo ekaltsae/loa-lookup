@@ -568,7 +568,7 @@ const Fx = (() => {
   const play = (el, frames, opt) => { if (!el || !on()) return null; const a = el.animate(frames, { easing: EASE, ...opt }); a.id = 'fx'; return a; };
   const stop = el => el?.getAnimations?.().forEach(a => a.id === 'fx' && a.cancel());
   // 나타나기
-  const enter = (el, { x = 0, y = 12, ms = 300 } = {}) => { stop(el); return play(el, [{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)` }, { opacity: 1, transform: 'none' }], { duration: ms }); };
+  const enter = (el, { x = 0, y = 12, ms = 300, delay = 0 } = {}) => { stop(el); return play(el, [{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)` }, { opacity: 1, transform: 'none' }], { duration: ms, delay, fill: 'backwards' }); };
   // 사라진 다음 바꾸기. 연달아 누르면 마지막 것만 실행한다
   const turn = new WeakMap();
   function swap(el, fn, { x = 0, y = 0 } = {}) {
@@ -645,6 +645,34 @@ const Fx = (() => {
       const b = v.e.querySelector(bar); if (b && v.w && o.w !== v.w) { b.style.transformOrigin = 'left'; play(b, [{ transform: `scaleX(${o.w / v.w})` }, { transform: 'none' }], { duration: 420 }); }
     }
   }
+  // 첫 화면 ↔ 캐릭터 화면: 제목·검색창·이름 버튼은 있던 자리에서 새 자리로 이어서 움직이고, 보석은 물러나거나 다시 떠오른다
+  function ghost(el, to) {
+    const b = el.getBoundingClientRect(); if (!b.width || b.bottom < 0) return;
+    const c = el.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); c.setAttribute('aria-hidden', 'true'); c.inert = true;
+    if (el.tagName === 'CANVAS') c.getContext('2d').drawImage(el, 0, 0);
+    c.style.cssText = `display:block;position:fixed;margin:0;left:${b.left}px;top:${b.top}px;width:${b.width}px;height:${b.height}px;max-width:none;z-index:4;pointer-events:none`;
+    document.body.append(c); play(c, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: to }], { duration: 360, fill: 'forwards' }); setTimeout(() => c.remove(), 380);
+  }
+  function stage(fn) {
+    const first = () => !document.body.classList.contains('compact'), was = first();
+    if (!on() || document.body.classList.contains('local')) return fn();
+    const all = [...document.querySelectorAll('.hmeta>*,.mark .wm,.hero .search,#crew button')], old = all.map(e => e.getBoundingClientRect());
+    const gem = document.getElementById('core'), nav = document.querySelector('.nav');
+    const leave = was ? () => ghost(gem, 'translate3d(0,-34px,0) scale(.72)') : () => ghost(nav, 'translate3d(0,-12px,0)');
+    if (was || scrollY < 4) leave();
+    all.forEach(stop); fn();
+    if (first() === was) return;
+    all.forEach((e, k) => {
+      const a = old[k], b = e.getBoundingClientRect(); if (!e.isConnected || !a.width || !b.width) return;
+      const dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2, text = e.closest('.hmeta'), name = e.closest('#crew'), sx = text ? 1 : a.width / b.width;
+      play(e, [{ transform: `translate3d(${dx}px,${dy}px,0) scale(${sx},${name ? a.height / b.height : sx})` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.85,.2,1)' });
+    });
+    if (was) {
+      play(document.querySelector('.crewsec'), [{ borderColor: 'transparent' }, {}], { duration: 320, delay: 300, fill: 'backwards' });
+      enter(nav, { y: -14, ms: 420, delay: 160 });
+      document.querySelectorAll('.crewhead,#recent,.hwopen').forEach((e, k) => enter(e, { y: 10, ms: 360, delay: 320 + k * 40 }));
+    } else play(gem, [{ opacity: 0, transform: 'translate3d(0,-28px,0) scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 620, easing: 'cubic-bezier(.3,.85,.2,1)' });
+  }
   // 창 닫기
   function close(d) { if (!d.open) return; const a = play(d, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,10px,0) scale(.985)' }], { duration: 140, easing: 'ease-in', fill: 'forwards' }); if (!a) return d.close(); d.classList.add('closing'); setTimeout(() => { d.close(); d.classList.remove('closing'); a.cancel(); }, 140); }
   // 불러오는 동안 위쪽 진행 막대
@@ -654,7 +682,7 @@ const Fx = (() => {
     jobs++; const t = setTimeout(() => document.body.classList.add('busy'), 120);
     try { return await job; } finally { clearTimeout(t); if (!--jobs) document.body.classList.remove('busy'); }
   }
-  return { on, enter, swap, patch, fold, reorder, close, busy, play };
+  return { on, enter, swap, stage, patch, fold, reorder, close, busy, play };
 })();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
@@ -730,7 +758,11 @@ const ERR = {
 };
 
 let searchVersion = 0;
-const search = name => Fx.busy(find(name));
+let picking = '';
+const search = name => {
+  const n = picking = name.trim(); renderCrew();
+  return Fx.busy(find(name)).finally(() => { if (picking === n) { picking = ''; renderCrew(); } });
+};
 async function find(name) {
   name = name.trim();
   if (!name) return;
@@ -802,9 +834,11 @@ async function loadAch(name) {
     '<span class="meter"><i style="width:' + pct.toFixed(1) + '%"></i></span><small>' + (next ? esc(next[0]) + '까지 ' + (next[1] - v.score).toLocaleString('ko-KR') + '점' : '최고 등급') + '</small></div>';
   box.hidden = false;
 }
-function show(name, d) {
+function show(name, d) { Fx.stage(() => paint(name, d)); }
+function paint(name, d) {
   if(CREW.includes(name)&&!D)tab='dl';
   const same = current === name && !$('res').hidden;
+  const first = !document.body.classList.contains('compact');
   D = d; current = name; status('');
   document.body.classList.add('compact');
   $('hw').hidden = true; $('co').hidden = true;
@@ -840,7 +874,7 @@ function show(name, d) {
   $('stats').innerHTML = stats.map(st => `<div class="stat"><span class="lbl">${esc(strip(st.Type))}</span><b>${fmt(st.Value)}</b></div>`).join('');
   $('stats').hidden = !stats.length;
   renderTabs(); renderPanel(true); renderFav(); renderCrew();
-  if (!same) Fx.enter($('res'), { y: 18, ms: 380 });
+  if (!same) Fx.enter($('res'), first ? { y: 46, ms: 620, delay: 180 } : { y: 18, ms: 380 });
   document.querySelectorAll('#res .rv').forEach(e => { if (!$('panel').contains(e)) { e.classList.remove('rv', 'in'); } });
   reveal($('res'));
   document.title = `${P.CharacterName || name} · 로아 캐릭터 조회`;
@@ -3723,7 +3757,7 @@ function renderPanel(fresh) {
 
 const CREW = ['왈왈', '현범', '위잉철컥끼얏호우', '초구', '1격은워로드님', '쿄뵤', '밍삐'];
 function renderCrew() {
-  Fx.patch($('crew'), CREW.map(n => `<button type="button" data-n="${esc(n)}" aria-current="${n === current}">${esc(n)}</button>`).join(''));
+  Fx.patch($('crew'), CREW.map(n => `<button type="button" data-n="${esc(n)}" aria-current="${n === (picking || current)}">${esc(n)}</button>`).join(''));
 }
 function renderRecent() {
   const f = store.get('loa-fav', []).filter(n => !CREW.includes(n));
@@ -3784,7 +3818,10 @@ $('toDeal').addEventListener('click', async e => {
 $('home').addEventListener('click', e => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
+  const homeURL = e.currentTarget.href, page = ['res', 'hw', 'co'].map($).find(x => !x.hidden);
+  picking = '';
   ++searchVersion; // 홈으로 돌아간 뒤 이전 조회의 응답이 도착해도 무시
+  const back = () => { window.scrollTo({ top: 0, behavior: 'instant' }); Fx.stage(() => {
   Ark.hide();
   current = ''; D = null; tab = 'eq';
   $('res').hidden = true;
@@ -3794,10 +3831,9 @@ $('home').addEventListener('click', e => {
   status('');
   renderCrew();
   document.title = '로아 캐릭터 조회';
-  const homeURL = e.currentTarget.href;
-  if (location.href !== homeURL) history.replaceState(null, '', homeURL);
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  Fx.enter(document.querySelector('.hero'), { y: 14, ms: 420 });
+  }); if (location.href !== homeURL) history.replaceState(null, '', homeURL); };
+  const out = page && Fx.play(page, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease-in', fill: 'forwards' });
+  if (out) setTimeout(() => { back(); out.cancel(); }, 130); else back();
 });
 $('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
 $('hwOpen').addEventListener('click', () => HW.open());
@@ -4566,7 +4602,10 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
 /* 움직임 */
-html{overflow-x:clip}#panel{overflow-anchor:none}
+html{overflow-x:clip}#panel{overflow-anchor:none}.hero{transition:none!important}
+@media(max-width:480px){body.compact:not(.local) .crew{gap:10px 8px}body.compact:not(.local) .crew button{padding:8px 12px;white-space:nowrap}}
+body:not(.compact):not(.local) .crew button[aria-current=true]{font-weight:inherit}
+body:not(.compact):not(.local) .status:not(.err){position:absolute;width:1px;height:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%)}
 .nav,.tabs{backdrop-filter:none;-webkit-backdrop-filter:none;background:#e3e2df}
 button,summary,.chip,.ghost,.primary,.links a,input,select,textarea{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .2s ease,opacity .2s ease,transform .16s cubic-bezier(.22,.8,.26,1);-webkit-tap-highlight-color:transparent}
 button:not(:disabled):active{transform:scale(.97)}.lb-line:not(:disabled):active,.hrow:active,.sib:active{transform:scale(.99)}.tab:not(:disabled):active{transform:none;opacity:.6}
@@ -4701,7 +4740,7 @@ footer .fmark{font-weight:560}
 (()=>{
 const cv=document.getElementById('core');if(!cv)return;
 const g=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion:reduce)');
-let W=0,H=0,ang=.5,mx=0,my=0,tx=0,ty=0,prev=0,on=false;
+let W=0,H=0,ang=.5,mx=0,my=0,tx=0,ty=0,prev=0,on=false,spin=.00022;
 // 팔각으로 깎은 보석: 고리 네 개와 아래 끝점
 const N=8,RING=[[.46,-.66],[.80,-.36],[.84,-.24],[.46,.34]],P=[];
 RING.forEach(([r,y],k)=>{for(let i=0;i<N;i++){const a=(i+(k%2?.5:0))*Math.PI*2/N;P.push([r*Math.cos(a),y,r*Math.sin(a)])}});
@@ -4709,7 +4748,7 @@ const BOT=P.push([0,.96,0])-1,E=[];
 const id=(k,i)=>k*N+(i+N)%N;
 for(let k=0;k<4;k++)for(let i=0;i<N;i++){E.push([id(k,i),id(k,i+1)]);if(k<3){E.push([id(k,i),id(k+1,i)]);E.push([id(k,i),id(k+1,i+(k%2?1:-1))])}}
 for(let i=0;i<N;i++){E.push([BOT,id(3,i)])}
-function size(){const d=Math.min(2,devicePixelRatio||1),r=cv.getBoundingClientRect();if(!r.width)return false;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);return true}
+function size(){const d=Math.min(2,devicePixelRatio||1);if(!cv.clientWidth)return false;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);return true}
 function mark(x,y,left){const s=W<600?13:18;g.strokeStyle='#f7a033';g.lineWidth=2;g.setLineDash([]);g.strokeRect(x-s/2,y-s/2,s,s);
  g.fillStyle='#5f5e5a';g.font=`${W<600?10:12}px "Geist Mono Variable",ui-monospace,monospace`;g.textAlign=left?'right':'left';g.textBaseline='middle';g.fillText(`x ${Math.round(x)}  y ${Math.round(y)}`,x+(left?-1:1)*(s/2+7),y)}
 function cross(x,y){g.fillStyle='#232322';g.strokeStyle='#232322';g.lineWidth=1;g.beginPath();g.arc(x,y,3.2,0,7);g.fill();g.beginPath();g.moveTo(x-8,y);g.lineTo(x+8,y);g.moveTo(x,y-8);g.lineTo(x,y+8);g.stroke()}
@@ -4740,7 +4779,7 @@ function draw(){
 }
 function tick(t){
  if(!on)return;
- const dt=Math.min(50,t-prev||16);prev=t;ang+=dt*.00022;mx+=(tx-mx)*.06;my+=(ty-my)*.06;draw();
+ const dt=Math.min(50,t-prev||16);prev=t;spin+=((document.body.classList.contains('busy')?.0034:.00022)-spin)*.07;ang+=dt*spin;mx+=(tx-mx)*.06;my+=(ty-my)*.06;draw();
  if(!still.matches)requestAnimationFrame(tick);
 }
 const visible=()=>cv.offsetParent!==null&&!document.hidden;

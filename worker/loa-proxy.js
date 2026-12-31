@@ -82,7 +82,8 @@ async function snap(req, env, url) {
 // ===== 전투력 기록: 캐릭터마다 [날짜, 전투력, 아이템 레벨]을 하루 한 줄씩 =====
 // 기록 기능을 만들기 전에 확인해 둔 값
 const CP_SEED = {
-  '왈왈': [['2026-12-25', 16394.32, 1818.75], ['2026-12-30', 17621.32, 1820.31], ['2026-12-31', 18191.35, 0]],
+  // 왈왈: 본인이 준 전투력 추이 도표(12/24~1/1). 12/31은 사이트에서 확인한 값이 더 높아 그 값을 쓴다(도표는 18045.08)
+  '왈왈': [['2026-12-24', 15850.28, 0], ['2026-12-25', 16503.52, 1818.75], ['2026-12-26', 16729.14, 0], ['2026-12-27', 17218.12, 0], ['2026-12-28', 17318, 0], ['2026-12-29', 17456, 0], ['2026-12-30', 17908.48, 1820.31], ['2026-12-31', 18191.35, 0], ['2027-01-01', 18700, 0]],
   '현범': [['2026-12-30', 15349.31, 1818.43], ['2026-12-31', 15919.23, 0]],
   '위잉철컥끼얏호우': [['2026-12-30', 20251.62, 1820], ['2026-12-31', 21072.48, 1821.25]],
   '초구': [['2026-12-30', 13990.97, 1814.68], ['2026-12-31', 15054.67, 1817.5]],
@@ -121,7 +122,7 @@ async function cpLog(req, env, ctx) {
   if (none.length && keyOf(env)) { await Promise.all(none.map(n => cpFetch(env, n).catch(() => {}))); await Promise.all(none.map(async n => { lists[CREW.indexOf(n)] = await cpRead(env, n); })); }
   else if (Date.now() - cpSwept > 3600000 && keyOf(env)) { cpSwept = Date.now(); ctx.waitUntil(Promise.all(CREW.map(n => cpFetch(env, n).catch(() => {})))); }
   const log = {};
-  CREW.forEach((n, i) => { const m = new Map((CP_SEED[n] || []).map(x => [x[0], x])); for (const x of lists[i]) if (!m.has(x[0]) || m.get(x[0])[1] <= x[1]) m.set(x[0], x); log[n] = [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
+  CREW.forEach((n, i) => { const m = new Map((CP_SEED[n] || []).map(x => [x[0], x])); for (const x of lists[i]) { const o = m.get(x[0]); if (!o || o[1] <= x[1]) m.set(x[0], x); else if (!o[2]) m.set(x[0], [o[0], o[1], x[2]]); } log[n] = [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
   return json({ log });
 }
 

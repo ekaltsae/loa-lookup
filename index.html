@@ -708,7 +708,7 @@ const fmt = v => {
 let D = null, tab = 'eq', current = '';
 // ===== 캐릭터 정보 보관함: 한 번 본 캐릭터는 이 기기(IndexedDB)에 두었다가 바로 보여 주고, 새 정보는 뒤에서 받는다 =====
 const Vault = (() => {
-  const FRESH = 180000, KEEP = 40, mem = new Map(), going = new Map();
+  const FRESH = 30000, KEEP = 40, mem = new Map(), going = new Map();
   let opening;
   const db = () => opening ||= Promise.race([new Promise(ok => {
     try { const q = indexedDB.open('loa-lookup', 1); q.onupgradeneeded = () => q.result.createObjectStore('chars'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => ok(null); } catch { ok(null); }
@@ -741,6 +741,9 @@ const Vault = (() => {
     going.set(name, job); job.catch(() => {}).finally(() => going.delete(name));
     return job;
   }
+  // 창으로 돌아왔을 때 1분 넘게 지난 정보면 뒤에서 새로 받는다
+  const again = () => { const n = current, v = n && mem.get(n); if (document.hidden || localMode || !v || D?.example || D?.imported || Date.now() - v.t < 60000 || $('res').hidden) return; const at = searchVersion; renew(n, v, pull(n), () => at === searchVersion); };
+  document.addEventListener('visibilitychange', again); addEventListener('pageshow', e => { if (e.persisted) again(); });
   // 바로가기 7명은 중계 서버에 있는 최근 저장본을 먼저 받을 수 있다(게임 서버를 기다리지 않음)
   async function snap(name) {
     if (store.get('loa-key', '') || !CREW.includes(name)) return null;
@@ -1457,8 +1460,7 @@ const Combat = (() => {
   }
   function common(b,f){
     const z=b.f;
-    // 스킬 피해에는 스킬 위력 포함. 보스 추가분은 별도 동적 환산하지 않음.
-    return ratio(f.skillPow+f.skillDmg,z.skillPow+z.skillDmg)*ratio(f.prow,z.prow)*ratio(f.add,z.add)*ratio(f.boss,z.boss);
+    return ratio(1.349*f.skillPow+f.skillDmg,1.349*z.skillPow+z.skillDmg)*ratio(f.prow,z.prow)*ratio(f.add,z.add)*ratio(f.boss,z.boss);
   }
   const engravings={
     브레이커:[21.75,18.5,1.73,21.75],건슬링어:[26.25,17.75,1.73,17.75],블래스터:[21.75,18.5,1.73,21.75],
@@ -1555,7 +1557,22 @@ const Combat = (() => {
         cd,level,rawRef,observed,changed,tr,tri,liveLv:info?.Level,missing:!!a&&!info&&tr!=null,seq,total,
         dot,gem:gem.d||0,haste:gem.c||0,adjust:0,crit:0,hit:100,linearK:null,linearB:null};
     });
-    return {b,v,f,rows,steps};
+    const M={b,v,f,rows,steps};
+    try{if(a?.ArmorySkills?.length&&a.ArmoryEquipment?.length)sync(M,a)}catch(e){console.warn('실시간 연결 실패',e)}
+    return M;
+  }
+  // 학습한 전투의 1회 피해를 지금 장비로 옮긴다: 기준 1회 피해 × (지금 기대 피해 ÷ 기준일 기대 피해).
+  // 기대 피해는 툴팁·트라이포드·보석·각인·아크패시브·그리드를 모두 읽으므로 스펙이 바뀌면 그대로 따라온다. 직접 고친 입력값은 그 위에 곱해진다.
+  const SHIFT={브레이커:1.0012,건슬링어:.9458,블래스터:.9898,워로드:1,호크아이:1.0252}; // 기준 전투와 기준표를 만든 날의 스펙 차이
+  function sync(M,a){
+    const {b,rows}=M,ref=BuildPanel.ref(Object.keys(DEAL.chars).find(k=>DEAL.chars[k]===b)),now=new Map(Expect.dealer(a).skills.map(s=>[s.name.replace(' (1발)',''),s]));
+    if(!ref.size||!now.size)return;
+    const first=calculate(M).out;let got=0,was=0;
+    rows.forEach(s=>{const e=now.get(s.name),h=ref.get(s.name);if(s.dot||!e||!h)return;s.auto=e.hit/(h*(SHIFT[b.cls]||1));got+=s.ref*s.auto;was+=s.ref;
+      const cool=e.mode?e.mode.cool:e.cool;if(s.cd!=null&&cool>.5)s.cd=cool/((1-M.v.cdr/100)*(1-s.haste/100))});
+    if(!was)return;
+    M.mean=got/was;
+    rows.forEach((s,i)=>{s.live=s.ref/s.count*(s.auto??M.mean)/first[i].single});
   }
   // 동일 세팅의 1회 평균 피해 표본 두 점에서 유효 직선을 맞춘다.
   function fit(a,d,b,e){
@@ -1571,7 +1588,7 @@ const Combat = (() => {
       const mods1=s.dot?{other:common(b,f)*pct(v.boost)*pct(s.adjust),grid:Grid.dot(f.grid)}:mods(b,s,v,f);
       const scale=Object.values(mods1).reduce((p,x)=>p*x,1);
       const base=fitted?Math.max(0,s.linearK*v.atk+s.linearB):s.ref/s.count*v.atk/z.atk;
-      const single=base*scale, damage=single*s.casts*s.hit/100;
+      const single=base*scale*(fitted?1:s.live??1), damage=single*s.casts*s.hit/100;
       const cd=s.cd==null?null:s.cd*(1-v.cdr/100)*(1-s.haste/100);
       const ph=b.fight?.phaseGap&&/^포격 : (곡사포|집중포화|에너지 포)$/.test(s.name)?b.fight.phaseGap/Math.max(1,Math.round(s.casts/b.fight.phases)):b.fight?.phaseGap&&s.name==='포격 : 스틸 레인'&&cd?cd+(b.fight.phaseGap-b.fight.phaseLen)**2/(2*b.fight.phaseGap):null;
       return {...s,mods:mods1,single,damage,eff:base/v.atk,cdNow:cd,cdReal:ph,fitted};
@@ -1675,6 +1692,8 @@ const Spec = (() => {
     items.toAtk = g => g / unit * 1000;
     put('옵션 1%', '추가 피해 +1%p', F({ add: L.f.add + 1 }), '지금 ' + L.f.add.toFixed(2) + '%');
     put('옵션 1%', '보스 피해 +1%p', F({ boss: L.f.boss + 1 }), '지금 ' + L.f.boss.toFixed(2) + '%');
+    put('옵션 1%', '스킬 위력 +1%', F({ skillPow: L.f.skillPow + 1 }), '지금 ' + L.f.skillPow.toFixed(2) + '%');
+    put('옵션 1%', '스킬 피해 +1%', F({ skillDmg: L.f.skillDmg + 1 }), '지금 ' + L.f.skillDmg.toFixed(2) + '%');
     put('옵션 1%', '치명타 적중률 +1%p', V({ crit: L.v.crit + 1 }));
     put('옵션 1%', '치명타 피해 +1%p', V({ critDmg: L.v.critDmg + 1 }));
     // 보석: 사이클에 들어간 스킬의 다음 레벨
@@ -1768,7 +1787,8 @@ function getLab(reset=false){
 }
 // ===== 기대 피해·버프력 실시간 계산 =====
 // 1회 기대 피해 = 툴팁 피해(타수 합) × 트라이포드 × 보석 × 직업 효과 × 공통 배율 × 치명 기대값 × 보정
-// 툴팁 피해에는 공격력·스킬 위력·스킬 레벨이 이미 들어 있어 따로 곱하지 않는다.
+// 툴팁 피해에는 기본 공격력(공격 증폭력 제외)과 스킬 레벨만 들어 있다. 2027-01-01 같은 직업 두 명의 툴팁 비율이 증폭력 비율과 정확히 같은 것으로 확인.
+// 그래서 공격 증폭력, 공격력 증가, 스킬 위력·피해, 극대화·숙련도는 따로 곱하고, 기준 캐릭터의 12/30 값(SPEC0)으로 나눠 기준값과 맞춘다.
 // 5개 직업 60여 개 스킬의 표시값으로 역산했고, 보정값(FIT)은 그때 남은 오차다.
 const Expect=(()=>{
 const N=s=>parseFloat(String(s??'').replace(/,/g,''))||0;
@@ -1778,6 +1798,7 @@ const flat=t=>{const o=[];const w=v=>{if(typeof v==='string')o.push(clean(v));el
 const get=(t,re)=>N(String(t||'').match(re)?.[1]);
 const pc=x=>1+x/100;
 const HEAD=1.10, BACK=1.05, BLUNT=.98, BASE=1.125;
+const SPEC0={브레이커:2.2239,건슬링어:2.1016,블래스터:2.184,워로드:1.9777,호크아이:2.0162,수라:2.09,기타:2.1}, POW=1.349; // POW: 스킬 위력 1%가 피해에 들어가는 크기
 const GEN=/(?:주는|입히는) (?:총 )?피해(?:량)?(?:가|이) (?:최대 )?([\d.]+)% (?:까지 )?증가/;
 
 // 직업별 스킬 설정. w: 툴팁 숫자별 타수, x: 특수 트라이포드, g: 스킬 묶음, last: 마지막 타격만 강해지는 트라이포드
@@ -1852,8 +1873,11 @@ function read(a,x){
   const n=clean(e.Name),v=get(clean(e.Tooltip)||n,/([\d.]+)%/);
   if(/^(추가 피해|보스 피해)/.test(n))mul('아크그리드 '+n,v);
  }
- let sd=0;for(const e of a.ArmoryEquipment||[])for(const m of flat(e.Tooltip).matchAll(/스킬 피해 \+([\d.]+)%/g))sd+=+m[1];
- mul('장비 스킬 피해',sd);
+ const eq=(a.ArmoryEquipment||[]).map(e=>flat(e.Tooltip)).join(' '),all=re=>[...eq.matchAll(re)].reduce((n,m)=>n+N(m[1]),0);
+  const sd=all(/스킬 피해 \+([\d.]+)%/g),pw=all(/스킬 위력 \+([\d.]+)%/g),amp=all(/공격 증폭력 \+([\d,]+)/g),gx=all(/극대화 \+([\d.]+)/g),gy=all(/숙련도 \+([\d.]+)/g);
+  const own=N(st('공격력')?.Value),raw=get(tip('공격력').replace(/,/g,''),/기본 공격력은 ([\d.]+)/),up=own&&raw?Math.max(0,100*(own/raw-1)):0,adr=100*((c.parts.find(p=>/아드레날린/.test(p[0]))||[,1])[1]-1);
+  const spec=[['공격 증폭력 '+amp.toLocaleString('ko-KR'),amp/140],['공격력 증가 '+(+up.toFixed(2))+'%',100*(pc(up+adr)/pc(adr)-1)],['스킬 피해 '+(+sd.toFixed(2))+'% + 스킬 위력 '+(+pw.toFixed(2))+'% × 1.35',sd+POW*pw],['극대화 '+gx+' · 숙련도 '+gy,100*((1+.13*gx/1000)*(1+.2*gy/1000)-1)]];
+  spec.forEach(([n,v])=>mul(n,v));
  const A=(n,re)=>get(c.styles[n],re);
  if(c.cls==='브레이커'){mul('단전 호흡',A('단전 호흡',GEN));mul('권왕십이식 : 풍랑',A('권왕십이식 : 풍랑',GEN));mul('호신강기',A('호신강기',/전체 스킬 피해량이 ([\d.]+)%/));
   if(c.sura){mul('수라강체',A('수라강체',/모든 피해량이 ([\d.]+)%/));mul('무아지경',A('무아지경',GEN));mul('호신투기 강화',A('호신투기 강화',/적에게 주는 피해가 ([\d.]+)% 증가/));c.crit+=A('전면전',/치명타 적중률이 ([\d.]+)%/);
@@ -1933,7 +1957,7 @@ function skill(c,x,name,cf){
  if(back&&!head){add('백 어택 기대값',c.x?.top?1.05:BACK);if(c.x?.top)crit+=10}
  if(head){add('헤드 어택 기대값',c.x?.top?1.2:HEAD);if(c.extraHead)add('헤드 약점 노출',pc(c.taken+c.extraHead)/pc(c.taken))}
  // 직업 효과
- const A=(n,re)=>get(c.styles[n],re);let wedge=0,K=BASE;
+ const A=(n,re)=>get(c.styles[n],re);let wedge=0,K=BASE/(c.sura?SPEC0.수라:SPEC0[c.cls]||SPEC0.기타);
  if(c.cls==='브레이커'){
   if(c.sura&&head)add('전면전(헤드 어택)',pc(A('전면전',/헤드 ?어택 공격 시 적에게 주는 피해가 ([\d.]+)%/)));
   if(g==='충격'){add('권왕심법',pc(A('권왕심법',/충격 스킬의 피해량이 ([\d.]+)%/)));if(cf.king&&c.styles['권왕파천무'])add('특화(권왕태세 충격)',pc(get(c.spec,/충격 스킬의 피해량이 ([\d.]+)%/)))}
@@ -2311,7 +2335,7 @@ function formula(p,s){
   <p>1회 기대 피해 = 툴팁 피해 × 스킬 배율 × 공통 배율 × 치명 기대값 × 보정</p>
   <h4>${esc(s.name)}</h4><div class="lb-fx">${line(s.proxy?'기준 피해(같은 직업 스킬 툴팁으로 환산)':'툴팁 피해(타수 합)',Math.round(s.base*(s.proxy?s.fit:1)).toLocaleString('ko-KR'))}${s.parts.map(([k,v])=>line(k,x3(v))).join('')}${line('치명 기대값(적중률 '+fixed(s.crit,1)+'%)',x3(s.critF))}${line('보정',x3(s.K*(s.proxy?1:s.fit)))}</div>
   <h4>공통 배율 ${x3(p.ctx.G)}</h4><div class="lb-fx">${p.ctx.parts.map(([k,v])=>line(k,x3(v))).join('')}</div>
-  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ ${s.turn?'레이드 채점 기준의 사용 간격('+fixed(s.turn.every,1)+'초)':(s.mode?'실효 쿨타임':'재사용 대기시간')+(s.cool>.5?'('+fixed(s.cool,1)+'초)':'')}이에요.</p></details>`;
+  <p>툴팁 피해에는 기본 공격력과 스킬 레벨만 들어 있어요. 공격 증폭력, 공격력 증가, 스킬 위력·피해, 극대화·숙련도는 지금 장비에서 읽어 공통 배율에 곱해요. DPS는 기대 피해 ÷ ${s.turn?'레이드 채점 기준의 사용 간격('+fixed(s.turn.every,1)+'초)':(s.mode?'실효 쿨타임':'재사용 대기시간')+(s.cool>.5?'('+fixed(s.cool,1)+'초)':'')}이에요.</p></details>`;
 }
 function phase(p){
  const l=p.skills.filter(s=>s.mode);if(!l.length)return '';
@@ -2394,7 +2418,8 @@ function action(el){
  if(!t.dataset.lbmode)window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
  return true;
 }
-return {render,action};
+const refs={};const ref=name=>refs[name]||=new Map((profiles[name]?.skills||[]).map(s=>[s.name,amount(s.hit)]).filter(x=>x[1]>0));
+return {render,action,ref};
 })();
 
 
@@ -2556,9 +2581,9 @@ function fightHTML(b){
 function dealerForm(L){
   const {v,b,rows}=L;
   const inputs=groupInputs[b.cls].map(args=>control(v,...args)).join('');
-  const changes=rows.filter(x=>x.changed||x.missing).map(s=>Combat.label(s.name));
-  return brief('기준 세팅의 1회 평균 피해를 공격력에 비례해 추정해요. 원계수는 미확정입니다. 전투 시간과 반복 간격을 따로 두고, 쿨감은 각 기술의 대기시간에만 적용해요.')
-    +(changes.length?warnNote(esc(changes.join(', '))+'의 레벨·트라이포드가 바뀌었거나 자료가 없어요. 기존 피해 기준을 유지하므로 해당 기술의 추가 보정을 확인하세요.'):'')
+  const changes=rows.filter(x=>(x.changed||x.missing)&&!x.auto).map(s=>Combat.label(s.name));
+  return brief('학습한 전투의 1회 피해를 지금 조회한 장비·보석·각인·트라이포드·아크그리드로 다시 계산해요. 전투 시간과 반복 간격을 따로 두고, 쿨감은 각 기술의 대기시간에만 적용해요.')
+    +(changes.length?warnNote(esc(changes.join(', '))+'은 지금 세팅에서 피해를 읽을 수 없어요. 다른 스킬이 평균적으로 변한 만큼 옮겨서 계산했어요.'):'')
     +gridHTML(L)
     +`<div class="stripe"><h3>${esc(b.cls)} 설정</h3><small>변경 즉시 계산 · 숫자 단위</small></div>`
     +fieldset(control(v,'atk','공격력',1,1e9)+control(v,'special','특화',0,5000)+inputs+
@@ -2583,7 +2608,7 @@ function dealerForm(L){
     }).join('')}</div>
     <p class="hint" style="margin-top:10px">횟수와 적중률은 합계에 반영해요. 쿨타임은 신속과 가속 보석 기준이며 초기화·트라이포드·기믹은 제외해요.</p>
     ${b.fight?'':box('기준 사이클 순서','<div id="timing"></div>')}
-    ${box('수치 해석과 한계',brief('1회 평균은 기존 사이클의 스킬 총피해를 기준 횟수로 나눈 값입니다. 원계수와 고정값이 분리되지 않은 기술은 공격력에 비례한다고 가정합니다. 각 횟수에 따른 조건과 파티 구성은 고정합니다. 특화 효과는 확인한 툴팁에서 선형 환산하고, 스킬 위력과 피해의 중복 적용을 피합니다. 장비·각인·보석에서 읽은 지원 항목만 보정합니다. 미등록 패시브, 그리드, 변경된 트라이포드, 특수 기믹은 수동 보정 대상입니다. 툴팁은 검증용으로만 표시합니다. 반복 간격은 기존 총피해를 반복 DPS로 나눈 시간이며 변경된 횟수에 맞춰 직접 조정하세요.'))}`;
+    ${box('수치 해석과 한계',brief('1회 평균은 기존 사이클의 스킬 총피해를 기준 횟수로 나눈 값입니다. 여기에 지금 세팅의 기대 피해가 기준일보다 변한 비율을 곱합니다. 사용 횟수, 전투 시간, 파티 구성은 학습한 전투 그대로입니다. 특수 기믹은 수동 보정 대상입니다. 반복 간격은 기존 총피해를 반복 DPS로 나눈 시간이며 변경된 횟수에 맞춰 직접 조정하세요.'))}`;
 }
 function assistForm(L){
   const {v,people}=L, paired=v.mode==='paired';
@@ -2656,7 +2681,7 @@ function refreshLab(){
       $('xd'+i).textContent=damage(s.damage);
       $('xp'+i).innerHTML=percent(s.share)+'<span class="meter"><i style="width:'+s.share/peak*100+'%"></i></span>';
       $('skill'+i).textContent=s.group+'　·　1회 '+damage(s.single)+(s.cdNow==null?'':'　·　계산 쿨 '+fixed(s.cdNow)+'초'+(s.cdReal?'　·　실효 쿨 '+fixed(s.cdReal)+'초　·　유효율 '+fixed(100*s.cdNow/s.cdReal)+'%':''))+(s.fitted?'　·　직접 보정':'');
-      $('factors'+i).textContent='기준 1회 '+damage(s.ref/s.count)+'　'+Object.entries(s.mods).map(([k,x])=>({spec:'특화',crit:'치명',eng:'각인',condition:'조건',gem:'보석',grid:'아크그리드',other:'공통·보정'}[k]+' ×'+fixed(x,3))).join('　');
+      $('factors'+i).textContent='기준 1회 '+damage(s.ref/s.count)+'　'+Object.entries(s.mods).map(([k,x])=>({spec:'특화',crit:'치명',eng:'각인',condition:'조건',gem:'보석',grid:'아크그리드',other:'공통·보정'}[k]+' ×'+fixed(x,3))).join('　')+(s.live&&!s.fitted?'　실시간 툴팁 보정 ×'+fixed(s.live,3):'');
     });
     if($('timing'))$('timing').innerHTML=brief(b.fight?'실전 타임라인에서 가장 흔한 한 바퀴입니다. 피해는 그 전투의 1회 평균이에요.':'저장된 순서와 시각입니다. 횟수 변경은 위의 합계에만 반영하고 아래에는 기존 횟수를 유지합니다. 화상은 별도 합산합니다.')+'<ol class="timeline">'+a.rotation.map(x=>{
       const s=a.out.find(t=>t.name===x.name);
@@ -4289,7 +4314,7 @@ const MaxHit = (() => {
   }
   const memo = { a: null, m: new Map() };
   function run(a, o) {
-    if (memo.a !== a) { memo.a = a; memo.m = new Map(); }
+    if (memo.a !== a) { memo.a = a; memo.m = new Map(); memo.pool = null; }
     const key = [o.grid, o.eng, o.stag, o.top, o.crit, o.slime].map(x => x ? 1 : 0).join(''); if (memo.m.has(key)) return memo.m.get(key);
     let b = a, m = 1, atk = 0; if (o.grid) { const g = gridTop(a); b = g.a; m = g.m; atk = g.atk; }
     const list = engrave(a.ArmoryEngraving?.Effects, o.eng, o.stag); b = { ...b, ArmoryEngraving: { ...a.ArmoryEngraving, Effects: list } };
@@ -4333,7 +4358,7 @@ const MaxHit = (() => {
   const sign = g => (g < 0 ? '−' : '+') + Math.abs(g * 100).toFixed(1) + '%';
   function fetchSup(k) {
     if (ask.has(k) || localMode) return; ask.add(k);
-    (async () => { const v = await Vault.load(k) || await Vault.snap(k) || await Vault.pull(k); if (!v) throw 0; })().catch(() => failed.add(k)).finally(() => { if (tab === 'dl') draw(); });
+    (async () => { const v = await Vault.load(k) || await Vault.snap(k); if (v && !Vault.fresh(v)) { if (tab === 'dl') draw(); await Vault.pull(k).catch(() => {}); } else if (!v) await Vault.pull(k); })().catch(() => failed.add(k)).finally(() => { if (tab === 'dl') draw(); });
   }
   const SAY = { dmg: '받는 피해 +6%', pos: '받는 피해 +5%(백·헤드 어택 +7%)', crit: '치명타 저항 −9%', critical: '치명타로 받는 피해 +8%', def: '방어력 −12%', atk: '공격력 +6%' };
   function live() {
@@ -4624,7 +4649,7 @@ const HW = (() => {
     render();
   }
   async function roster(owner) {
-    if (S.live?.[owner]) return; (S.live ||= {})[owner] = 1;
+    if (Date.now() - (S.live?.[owner] || 0) < 180000) return; (S.live ||= {})[owner] = Date.now(); S.cpAt &&= {}; // 3분이 지나면 전투력을 다시 읽는다
     // 지난번에 본 원정대와 전투력을 먼저 보여 준다
     if (!S.cpAt) { S.cpAt = {}; for (const [n, v] of Object.entries(store.get('loa-cp', {}))) S.cp[n] ??= v; }
     try {

@@ -1341,7 +1341,7 @@ const Combat = (() => {
       const base=fitted?Math.max(0,s.linearK*v.atk+s.linearB):s.ref/s.count*v.atk/z.atk;
       const single=base*scale, damage=single*s.casts*s.hit/100;
       const cd=s.cd==null?null:s.cd*(1-v.cdr/100)*(1-s.haste/100);
-      const ph=b.fight?.phaseGap&&/^포격 : (곡사포|집중포화|에너지 포)$/.test(s.name)?b.fight.phaseGap/Math.max(1,Math.round(s.casts/b.fight.phases)):null;
+      const ph=b.fight?.phaseGap&&/^포격 : (곡사포|집중포화|에너지 포)$/.test(s.name)?b.fight.phaseGap/Math.max(1,Math.round(s.casts/b.fight.phases)):b.fight?.phaseGap&&s.name==='포격 : 스틸 레인'&&cd?cd+(b.fight.phaseGap-b.fight.phaseLen)**2/(2*b.fight.phaseGap):null;
       return {...s,mods:mods1,single,damage,eff:base/v.atk,cdNow:cd,cdReal:ph,fitted};
     });
     const total=sum(out.map(s=>s.damage)), orig=sum(rows.map(s=>s.ref));
@@ -1547,20 +1547,24 @@ const pick=(o,names,g)=>names.split(',').forEach(n=>{o[n]={...(o[n]||{}),g}});
 // 포격 모드에서만 쓰는 스킬(mode: 기본 쿨타임). 모드에 들어가면 쿨타임이 초기화돼서 쿨타임이 아니라 모드 주기가 DPS를 정한다.
 // 위잉 벨가르딘 1관문 타임라인으로 확인: 이 규칙으로 계산한 쿨타임 비율이 게임 표시값과 0~1.6%p 차이
 const PHASE={gap:21.9,len:9.8};
+// 스틸 레인: 쿨타임이 끝났을 때 모드가 꺼져 있으면 다음 모드까지 기다린다. 평균 대기 = (꺼진 시간)² ÷ (2 × 주기)
+const waitFor=(cool,gap,len)=>cool+(gap-len)**2/(2*gap);
+function phaseOf(c){const f=DEAL.chars[c.a.ArmoryProfile?.CharacterName]?.fight;return {gap:f?.phaseGap||PHASE.gap,len:f?.phaseLen||PHASE.len,measured:!!f?.phaseGap}}
+function modeWait(c,cool,base){const p=phaseOf(c),every=waitFor(cool,p.gap,p.len);return {...p,base,cool,cut:0,uses:p.gap/every,every,rate:100*cool/every,wait:true}}
 function modeUse(c,name,base,haste){
- const f=DEAL.chars[c.a.ArmoryProfile?.CharacterName]?.fight,gap=f?.phaseGap||PHASE.gap,len=f?.phaseLen||PHASE.len;
+ const {gap,len,measured}=phaseOf(c);
  const cool=base*(1-haste/100)*(1-c.cdr/100);
  // 포화 전차 14P: 곡사포를 쓰면 집중포화 쿨타임이 줄어 같은 모드에서 한 번 더 쓴다
  const cut=/집중포화/.test(name)?get(c.gridTxt.join(' '),/곡사포를 사용 시 포격 ?: 집중포화의 재사용 대기시간을 ([\d.]+) ?초 감소/):0;
  const uses=1+(Math.max(0,cool-cut)<=len-4?1:0),every=gap/uses;
- return {base,cool,cut,uses,gap,len,every,rate:100*cool/every,measured:!!f?.phaseGap};
+ return {base,cool,cut,uses,gap,len,every,rate:100*cool/every,measured};
 }
 const S={
 브레이커:{'수라결 기본 공격':{w:[1,1,1,28,1],style:'수라의 길'},'척결':{burn:5},'권왕의 진격':{w:[3,1]},'비뢰격':{w:[2,1]},'백렬권':{w:[1,6,1,1]},'천기심권':{w:[1,4],king:1},'파천섬광':{king:1},'성운멸쇄권':{w:[0,1],king:1},'천왕지무':{w:[1,4,1]},
  '권왕십이식 : 낙화':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕파천무',per:4,crit:15},
  '권왕십이식 : 풍랑':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕십이식 : 풍랑',per:4,crit:15}},
 건슬링어:{'포커스 샷':{w:[2,1],last:1},'타겟 다운':{w:[0,1]},'민첩한 사격':{w:[2]},'절멸의 탄환':{w:[1,1,1],last:1},'불스 아이':{m:1.3},'로즈 블로섬':{hide:1},'최후의 만찬':{w:[1,0]}},
-블래스터:{'포격 : 스틸 레인':{w:[10],g:'포격'},'미사일 런처':{w:[4]},'헤비 터렛':{w:[1,1]},'포탑 소환':{w:[25]},'네이팜탄':{w:[1,5]},
+블래스터:{'포격 : 스틸 레인':{w:[10],g:'포격',wait:1},'미사일 런처':{w:[4]},'헤비 터렛':{w:[1,1]},'포탑 소환':{w:[25]},'네이팜탄':{w:[1,5]},
  '포격 : 집중포화':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화',mode:30},
  '포격 : 에너지 포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화',mode:40},
  '포격 : 곡사포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'일반',style:'포격 강화',mode:16}},
@@ -1741,7 +1745,7 @@ function skill(c,x,name,cf){
   cool*=(1-get(gt,/재사용 대기시간 ([\d.]+)%/)/100)*(1-c.cdr/100);
   for(const t of c.gridTxt)if(t.includes(name+'의 재사용 대기시간이'))cool-=get(t.split(name+'의 재사용')[1],/대기시간이 ([\d.]+) ?초 감소/);
  }
- const mode=cf.mode?modeUse(c,name,cf.mode,get(gt,/재사용 대기시간 ([\d.]+)%/)):null;
+ const mode=cf.mode?modeUse(c,name,cf.mode,get(gt,/재사용 대기시간 ([\d.]+)%/)):cf.wait&&cool&&c.styles['포격 강화']?modeWait(c,cool,63):null;
  if(mode)cool=mode.every;
  return {name,hit,head,back,cd,dps:cool>.5?hit/cool:null,cool,mode,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
 }
@@ -1795,7 +1799,50 @@ function support(a){
  const burst=steady*(1+(id+two)/100);
  return {cf,own,atk,brand,always,sd,sp,sup,ga,hu,steady:(steady-1)*own,burst:id?(burst-1)*own:null,id,two,allyAtk,allyDmg,brandP,base,src};
 }
-return {dealer,support,S,FIT,PHASE};
+// ===== 실전 평가 기준: 누구의 기록이든 지금 세팅에서 계산한 목표와 비교한다 =====
+// POWER: 실제 1회 피해 ÷ 파티 버프 없는 기대 피해. 왈왈 2.71 · 위잉 2.78 · 쿄뵤 2.73(2026-12-30 나이트메어 실측)의 평균
+// 목표 간격: 게이지 스킬은 실측 평균보다 11% 빠른 상위 구간, 쿨타임 스킬은 쿨타임의 95%를 쓴 간격
+const BENCH={POWER:2.74,USE:.95,GAP:20,LEN:9.8,
+ goal:{브레이커:{'권왕십이식 : 낙화':9,'권왕십이식 : 풍랑':9},호크아이:{'데들리 애로우':14.5}},
+ // 전투 중 쿨타임 감소까지 포함한 실제 쿨타임 ÷ 표시 쿨타임 (실측 쿨타임 비율에서 계산)
+ k:{브레이커:{'성운멸쇄권':.522,'파천섬광':.61,'천기심권':.585,'연의붕권':.427,'대지파쇄권':.39,'권왕의 진격':.57},호크아이:{'가이던스 애로우':.88},블래스터:{'중력 폭발':.79,'화염방사기':.8,'포탑 소환':1.4}}};
+function bench(a,b){
+ const ex=dealer(a),c=ex.ctx,B=BENCH,out=[];
+ const main=new Set((b?.share||[]).map(l=>l.match(/^(.*?)(?: ×\d+)? — .*피해의 ([\d.]+)%/)).filter(m=>m&&+m[2]>=2).map(m=>m[1]));
+ for(const s of ex.skills){
+  const name=s.of||s.name;if(s.of&&/\(1발\)/.test(s.name))continue;
+  let every=null,kind='cool';const g=!c.sura&&B.goal[c.cls]?.[name],k=c.sura?1:B.k[c.cls]?.[name]||1;
+  if(s.awake)kind='awake';
+  else if(s.mode?.wait){every=waitFor(s.mode.cool,B.GAP,B.LEN);kind='mode'}
+  else if(s.mode){every=B.GAP/s.mode.uses;kind='mode'}
+  else if(g){every=g;kind='gauge'}
+  else if(s.cool>.5)every=(s.cool*k+(c.cls==='블래스터'&&c.styles['포격 강화']?B.LEN**2/(2*B.GAP):0))/B.USE;
+  out.push({name,hit:s.hit,every,kind,uses:s.mode&&!s.mode.wait?s.mode.uses:null,main:main.has(name)});
+ }
+ return {cls:c.cls,known:c.known,sura:c.sura,measured:['브레이커','블래스터','호크아이'].includes(c.cls)&&c.known&&!c.sura,skills:out};
+}
+// 기록 한 건 평가. 활동 시간 = 전투 시간 − 공격 불가 시간
+function judge(rec,a,b){
+ const t=bench(a,b),active=(rec.duration_s||0)-(rec.downtime||0),full=(rec.skills||[]).reduce((n,s)=>n+(s.share||0),0)>=95,used=new Set();
+ const rows=t.skills.map(s=>{
+  const m=(rec.skills||[]).find(x=>!used.has(x)&&nkey(x.name)===nkey(s.name))||(rec.skills||[]).find(x=>!used.has(x)&&sameSkill(x.name,s.name)&&!t.skills.some(y=>y!==s&&nkey(y.name)===nkey(x.name)));
+  if(m)used.add(m);
+  const damage=m?m.damage??(rec.total_damage&&m.share!=null?rec.total_damage*m.share/100:null):null;
+  let casts=m?m.casts:full&&s.main?0:null,every=s.every;
+  // 실측 자료가 없는 직업은 기록에 적힌 쿨타임 비율로 실제 쿨타임을 구한다
+  if(!t.measured&&s.kind==='cool'&&m?.cooldown_ratio>0&&casts>0)every=Math.min(every??1e9,m.cooldown_ratio/100*rec.duration_s/casts/BENCH.USE);
+  const goal=every&&active>0?active/every:null;
+  return {...s,every,casts,damage,goal,rate:goal&&casts!=null?100*casts/goal:null,power:damage!=null&&casts>0?100*damage/(casts*s.hit*BENCH.POWER):null,found:!!m};
+ });
+ const use=rows.filter(x=>x.kind!=='awake'&&x.goal&&x.casts!=null),known=rows.filter(x=>x.main&&x.goal);
+ const den=use.reduce((n,x)=>n+x.hit*x.goal,0),got=use.reduce((n,x)=>n+x.hit*Math.min(x.casts,x.goal),0);
+ const hits=rows.filter(x=>x.damage!=null&&x.casts>0),dmg=hits.reduce((n,x)=>n+x.damage,0),exp=hits.reduce((n,x)=>n+x.hit*x.casts,0);
+ const all=rows.filter(x=>x.kind!=='awake'&&x.goal&&(x.main||x.casts!=null)).reduce((n,x)=>n+x.hit*x.goal,0);
+ const cycle=den?100*got/den:null,power=exp?100*dmg/exp/BENCH.POWER:null;
+ return {...t,active,rows,cycle,power,coverage:all?100*den/all:0,score:cycle==null?null:rec.nosup||power==null?cycle:cycle*power/100,
+  goalDps:active>0?BENCH.POWER*(use.reduce((n,x)=>n+x.hit*x.goal,0)+rows.filter(x=>x.kind==='awake'&&x.casts>0).reduce((n,x)=>n+x.hit*x.casts,0))/active:null,realDps:active>0?dmg/active:null};
+}
+return {dealer,support,S,FIT,PHASE,BENCH,bench,judge};
 })();
 
 // 역산에 쓴 표시값(기준값). 화면에는 Expect로 다시 계산한 값을 보여 준다. 구간은 평균 대비 양 끝의 근삿값(%).
@@ -1844,7 +1891,7 @@ AT02 유탄|8|5387만|933만|79|157
 황혼의 눈|44|59.1억|2047만|75|150
 대구경 폭발 탄환|45|49.3억|1708만|75|151`),
 '위잉철컥끼얏호우':dealer('포격 강화',20909.84,5992,1,'bs',`
-포격 : 스틸 레인|29|252억|4.07억|95|107
+포격 : 스틸 레인|29|252억|3.86억|95|107
 포격 : 집중포화|18|131억|12.0억|93|113
 포격 : 에너지 포|8|52.1억|2.38억|94|111
 미사일 런처|30|39.4억|6360만|64|134
@@ -1955,8 +2002,8 @@ function phase(p){
  return `<section class="lb-phase"><h4>포격 모드 쿨타임 유효율</h4>
   <p>${m.measured?'벨가르딘 1관문 실측 기준으로':'위잉의 실측값을 빌려 와서'} 평균 ${fixed(m.gap,1)}초마다 ${fixed(m.len,1)}초 동안 켜요. 켜져 있는 시간은 ${fixed(100*m.len/m.gap,0)}%예요.</p>
   <table><thead><tr><th>스킬</th><th>쿨타임</th><th>모드당</th><th>실효 쿨</th><th>유효율</th></tr></thead><tbody>
-  ${l.map(s=>`<tr><td>${esc(s.name.replace('포격 : ',''))}</td><td>${fixed(s.mode.cool,1)}초</td><td>${s.mode.uses}회</td><td>${fixed(s.mode.every,1)}초</td><td><b>${fixed(s.mode.rate,0)}%</b></td></tr>`).join('')}</tbody></table>
-  <p>100%는 쿨타임이 돌 때마다 바로 쓴 것과 같아요. 모드에 들어갈 때마다 쿨타임이 초기화돼서 100%를 넘을 수 있어요.${l.some(s=>s.mode.cut&&s.mode.uses>1)?' 집중포화는 포화 전차 코어 덕분에 곡사포를 쓴 뒤 한 번 더 써요.':''}</p></section>`;
+  ${l.map(s=>`<tr><td>${esc(s.name.replace('포격 : ',''))}</td><td>${fixed(s.mode.cool,1)}초</td><td>${s.mode.wait?fixed(1/s.mode.uses,1)+'번에 1회':s.mode.uses+'회'}</td><td>${fixed(s.mode.every,1)}초</td><td><b>${fixed(s.mode.rate,0)}%</b></td></tr>`).join('')}</tbody></table>
+  <p>100%는 쿨타임이 돌 때마다 바로 쓴 것과 같아요. 모드에 들어갈 때마다 쿨타임이 초기화돼서 100%를 넘을 수 있어요. 스틸 레인은 초기화되지 않고, 쿨타임이 끝나도 다음 모드까지 기다려요.${l.some(s=>s.mode.cut&&s.mode.uses>1)?' 집중포화는 포화 전차 코어 덕분에 곡사포를 쓴 뒤 한 번 더 써요.':''}</p></section>`;
 }
 function supFormula(s){
  return `<details class="lb-formula"><summary>계산식 보기</summary><div class="lb-fx">
@@ -2680,7 +2727,7 @@ const Coach=(()=>{
   function review(r,c,b){
     const sup=c.support, notes=[],bars=[];
     const add=(label,t)=>notes.push([label,t]);
-    const name=sup?'기본 버프':'사이클';
+    const name=sup?'기본 버프':c.judge?'종합':'사이클';
     let score=null,reason='',info='';
     if(sup){
       const u=c.uptime;
@@ -2698,6 +2745,36 @@ const Coach=(()=>{
       else if(!missing.length)add('추가 분석','피해 증가 I·II까지 입력하면 네 가지 버프를 함께 비교할 수 있어요.');
       if(positive(r.dps))add('조력 기록','초당 조력 피해 '+eokS(r.dps)+'. 파티원의 화력과 딜 집중 구간에 영향을 받으므로 점수에서는 제외했어요.');
       info='낙인과 공증의 가동률을 같은 비중으로 평균합니다. 피해 증가 I·II는 별도 표시합니다. 버프 효과 추정은 딜러 공격력 110만 기준입니다.';
+    }else if(c.judge){
+      const j=c.judge,use=j.rows.filter(x=>x.kind!=='awake'&&x.goal&&x.casts!=null),big=use.slice().sort((a,b)=>b.hit*b.goal-a.hit*a.goal),n0=x=>x.name.replace('포격 : ','');
+      if(c.inconsistent?.length)reason=c.inconsistent.join(' · ')+'에 피해 지분이 있지만 사용 횟수는 0회예요. 횟수를 수정하거나 비워 두세요.';
+      else if(!positive(j.active))reason='전투 시간과 주력기 사용 횟수를 입력하세요.';
+      else if(j.active<60)reason='60초 이상 공격한 기록부터 평가해요.';
+      else if(j.coverage<70)reason='횟수를 확인한 스킬이 목표 피해의 '+pct(j.coverage)+'예요. 70%부터 평가해요. '+j.rows.filter(x=>x.main&&x.casts==null).map(n0).slice(0,3).join(' · ')+' 횟수를 확인하세요.';
+      else score=j.score;
+      if(finite(j.cycle))bars.push(['사이클',j.cycle,pct(j.cycle)]);
+      if(finite(j.power))bars.push(['화력',j.power,pct(j.power)+(r.nosup?' · 점수 제외':'')]);
+      for(const x of big.slice(0,6))bars.push([x.name,x.rate,x.casts+'회 / 목표 '+fixed(x.goal)+'회']);
+      if(score!=null){
+        const total=use.reduce((n,x)=>n+x.hit*x.goal,0),lost=use.map(x=>[x,100*x.hit*Math.max(0,x.goal-x.casts)/total]).sort((a,b)=>b[1]-a[1]);
+        const best=big.slice(0,6).filter(x=>x.rate>=95).map(n0);
+        if(best.length)add('잘한 점','목표만큼 쓴 스킬: '+best.join(', '));
+        if(lost[0]&&lost[0][1]>=.5)add('다음 목표',lost.slice(0,2).filter(x=>x[1]>=.5).map(([x,v])=>x.name+' '+x.casts+'회 → '+Math.max(x.casts+1,Math.round(x.goal))+'회 (사이클 +'+fixed(v)+'점)').join(', '));
+        else add('다음 목표','모자란 주력기가 없어요. 사용 횟수를 유지하세요.');
+        const q=x=>use.find(y=>y.name==='포격 : '+x);
+        if(j.cls==='블래스터'&&q('곡사포')?.casts>0){
+          const p=q('곡사포').casts,g=j.active/p,f=q('집중포화'),e=q('에너지 포'),st=q('스틸 레인');
+          add('포격 모드',p+'번 켰어요. 평균 '+fixed(g)+'초 간격이고 목표는 '+Expect.BENCH.GAP+'초('+fixed(j.active/Expect.BENCH.GAP)+'번)예요.'+(f?' 한 번에 집중포화 '+fixed(f.casts/p)+'회(목표 '+f.uses+'회)'+(e?', 에너지 포 '+fixed(e.casts/p)+'회(목표 1회)':'')+'를 썼어요.':'')+(st?' 스틸 레인은 '+st.casts+'회로 목표 '+fixed(st.goal)+'회의 '+fixed(st.rate)+'%예요.':''));
+        }else if(tips[b.cls])add('확인할 점',tips[b.cls]);
+        if(finite(j.power)){
+          const low=big.filter(x=>finite(x.power)&&x.casts>=3).slice(0,6).sort((a,b)=>a.power-b.power)[0];
+          add('화력',r.nosup?'서포터가 없는 파티라 점수에서 뺐어요. 1회 피해는 서포터가 있는 파티 기준의 '+pct(j.power)+'예요.':j.power>=95?'1회 피해가 기준만큼 나왔어요. 버프와 적중이 잘 맞았어요.':'1회 피해가 기준의 '+pct(j.power)+'예요. '+(low?'가장 낮은 스킬은 '+low.name+' '+pct(low.power)+'예요. ':'')+'버프가 켜졌을 때 끝까지 맞혔는지 확인하세요.');
+        }
+        if(positive(j.goalDps)&&positive(j.realDps))add('목표 DPS','목표 '+eokS(j.goalDps)+', 실제 '+eokS(j.realDps)+'. 공격 불가 시간을 빼고 비교한 스킬만 더한 값이에요.');
+        if(!r.downtime&&j.cycle<90)add('기믹 시간','공격할 수 없던 시간을 입력하지 않았어요. 기믹이 있던 전투라면 입력해야 정확해요.');
+        if(!j.measured)add('참고','이 직업은 실측한 전투가 없어요. 쿨타임만으로 만든 목표라 전투 중 쿨타임이 줄어드는 효과가 있으면 점수가 높게 나올 수 있어요.');
+      }
+      info='사이클은 스킬별 목표 횟수를 얼마나 채웠는지를 기대 피해로 가중 평균한 값이에요. 목표를 넘긴 횟수는 100%로 봐요. 화력은 실제 1회 피해를 조회 세팅의 기대 피해 × '+Expect.BENCH.POWER+'와 비교한 값이에요. 점수 = 사이클 × 화력. '+Expect.BENCH.POWER+'배는 서포터가 있는 나이트메어 파티 실측 세 판(2.71, 2.78, 2.73)의 평균이에요.';
     }else{
       const valid=c.skills.filter(s=>finite(s.rate)&&s.base>0);
       const weight=valid.reduce((n,s)=>n+s.base,0);
@@ -2750,7 +2827,7 @@ const Coach=(()=>{
       (a.reason?'<p class="coach-help">'+esc(a.reason)+'</p>':'')+
       (a.bars.length?'<div class="coach-bars">'+a.bars.map(graphic).join('')+'</div>':'')+
       a.notes.map(row).join('')+delta+
-      '<details><summary>평가 기준과 한계</summary><p>'+a.info+'</p><p>S 95점 이상 · A 90점 이상 · B 80점 이상 · C 80점 미만. 사이트 자체 기준입니다. 공인 등급이나 유저 순위와 무관합니다.</p><p>이전 기록은 같은 콘텐츠 이름으로 저장한 경우에만 비교합니다. 현재 조회 세팅 기준으로 다시 계산하므로 당시 세팅, 기믹, 파티 조합에 따라 달라질 수 있어요.</p></details></section>';
+      '<details><summary>평가 기준과 한계</summary><p>'+a.info+'</p><p>S 95점 이상, A 90점 이상, B 80점 이상, C 80점 미만. 사이트 자체 기준입니다. 공인 등급이나 유저 순위와 무관합니다.</p><p>이전 기록은 같은 콘텐츠 이름으로 저장한 경우에만 비교합니다. 현재 조회 세팅 기준으로 다시 계산하므로 당시 세팅, 기믹, 파티 조합에 따라 달라질 수 있어요.</p></details></section>';
   }
   return {display,issues,review};
 })();
@@ -2892,6 +2969,12 @@ function faCalc(rec, b) {
   out.coverage=W;
   out.perf = W >= 70 ? w.reduce((p, x) => p + x.base * x.rate, 0) / W : null;
   out.other = other;
+  if(!D.example&&D.armory?.ArmorySkills?.length)try{
+    const j=Expect.judge(rec,D.armory,b);
+    if(j.rows.length){out.judge=j;for(const x of rows){const q=j.rows.find(y=>nkey(y.name)===nkey(x.name));if(!q||q.kind==='awake')continue;
+      x.ecpm=q.every?60/q.every:null;x.rate=q.rate;x.ref=q.hit*Expect.BENCH.POWER;x.perRate=q.power}
+      out.perf=j.cycle}
+  }catch(e){console.warn('실전 기준 계산 실패',e)}
   out.skills = rows;
   return out;
 }
@@ -2921,7 +3004,7 @@ function faResultHTML(rec,list){
       const diff = x.found&&x.share!=null ? x.share - x.base : null;
       return `<div class="fr${x.found ? '' : ' miss'}"><span class="fn">${esc(x.name)}</span><span><b>${x.found ? pctS(x.share) : '없음'}</b>${diff != null && Math.abs(diff) >= 0.05 ? ` <i class="${diff >= 0 ? 'up' : 'down'}">${sgnS(diff, 1, '%p')}</i>` : ''}</span><span>${pctS(x.base)}</span><span>${x.cpm != null ? x.cpm.toFixed(2) : '—'} / ${x.ecpm != null ? x.ecpm.toFixed(2) : '—'}${x.rate != null ? ` <i class="${x.rate >= 97 ? 'up' : x.rate < 90 ? 'down' : ''}">${x.rate.toFixed(0)}%</i>` : ''}</span></div>`;
     }).join('')}${c.other > 0.05 ? `<div class="fr"><span class="fn mute">기준에 없는 피해</span><span>${pctS(c.other)}</span><span>—</span><span>—</span></div>` : ''}</div>
-    <p class="mute small dlnote">기준 지분과 분당 사용 횟수는 조회 스펙과 저장된 사이클 기준입니다. 분당 횟수는 반복 간격을 사용하고 A.C.T는 횟수 평가에서 제외합니다. 사이클 수행률은 주력기의 분당 사용 횟수가 기준의 몇 %인지를 기준 지분으로 가중 평균한 값이고, 딜지분 일치도는 실제와 기준 지분이 얼마나 겹치는지(100점 만점)예요. 레이드는 기믹·이동 시간이 있어 수련장보다 낮게 나오는 게 보통이에요.${c.baseDps ? ` 참고로 저장한 조건의 반복 DPS는 ${eokS(c.baseDps)}예요.` : ''}</p>`;
+    <p class="mute small dlnote">분당 사용의 기준은 위 평가 기준의 목표 간격이에요. 기준 지분은 저장된 전투의 스킬 비중이라 참고로만 보세요.${c.baseDps ? ` 참고로 저장한 조건의 반복 DPS는 ${eokS(c.baseDps)}예요.` : ''}</p>`;
   } else {
     if (c.support && c.real != null) tbl += `<p class="mute small dlnote">실전 버프력은 기준 세팅의 버프 수치에 이번 전투의 낙인·공증·피증 가동률을 곱해 다시 계산한 값이에요. 기본 버프 점수와 별개로 확인하세요.</p>`;
     tbl += rec.skills.length ? `<div class="sec">스킬별</div><div class="ftable"><div class="fr fh"><span>스킬</span><span>지분</span><span>사용 횟수</span><span>분당 사용</span></div>${c.skills.map(x => `<div class="fr"><span class="fn">${esc(x.name)}</span><span>${pctS(x.share)}</span><span>${esc(x.casts ?? '—')}</span><span>${x.cpm != null ? x.cpm.toFixed(2) : '—'}</span></div>`).join('')}</div>` : '';
@@ -2941,7 +3024,7 @@ function faFormHTML(d) {
     <p class="mute small">${isSup(current)?'가동률 지표 이름은 낙인 가동률, 공증 가동률, 피해 증가 가동률 I, 피해 증가 가동률 II로 입력하세요. 낙인과 공증으로 기본 버프를 평가합니다. 빈칸은 제외합니다.':'전투 시간과 주력기별 사용 횟수를 확인하세요. 빈칸은 평가에서 제외하고 0회는 반영합니다.'}</p>
     <div class="fgrid">
       ${isSup(current)?'':'<label><span class="lbl">공격 불가 시간 (초) · 선택</span>'+inp('downtime',d.downtime,'기믹·연출 등, 기본 0초')+'</label>'}
-      ${DEAL.chars[current].cls==='호크아이'?'<label><span class="lbl">기준 사이클 반복 간격 (초)</span>'+inp('repeat',d.repeat??getLab().v.repeat,'횟수 평가 시 필요')+'</label>':''}
+${isSup(current)?'':'<label class="fcheck"><input type="checkbox" data-k="nosup"'+(d.nosup?' checked':'')+'><span>서포터 없는 파티였어요</span></label>'}
       <label><span class="lbl">레이드 · 난이도 · 관문</span>${inp('content', d.content, '예) 벨가르딘 [나이트메어] 1관문')}</label>
       <label><span class="lbl">전투 시간</span>${inp('duration', d.duration_s != null ? `${Math.floor(d.duration_s / 60)}:${String(Math.round(d.duration_s % 60)).padStart(2, '0')}` : '', '예: 8:30')}</label>
       <label><span class="lbl">${isSup(current)?'총 조력 피해':'총 피해량'}</span>${inp('total', d.total_damage != null ? (d.total_damage / 1e8).toFixed(2) + '억' : '', '예: 1306.60억')}</label>
@@ -2951,7 +3034,7 @@ function faFormHTML(d) {
     <div class="ftable edit" id="fMet">${d.metrics.map((m, i) => `<div class="fr" data-i="${i}"><input class="fin" data-m="label" value="${esc(m.label)}"><input class="fin num" data-m="value" value="${esc(m.value ?? '')}"><button class="x" type="button" data-del="m${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
     <button class="ghost small" type="button" data-add="m">+ 지표 추가</button>
     <div class="sec">스킬</div>
-    <div class="ftable edit sk" id="fSk"><div class="fr fh"><span>스킬</span><span>피해량</span><span>지분 %</span><span>횟수</span><span>치적 %</span><span></span></div>${d.skills.map((s, i) => `<div class="fr" data-i="${i}"><input class="fin" data-s="name" value="${esc(s.name)}"><input class="fin num" data-s="damage" value="${s.damage != null ? (s.damage / 1e8).toFixed(2) + '억' : ''}"><input class="fin num" data-s="share" value="${esc(s.share ?? '')}"><input class="fin num" data-s="casts" value="${esc(s.casts ?? '')}"><input class="fin num" data-s="crit" value="${esc(s.crit ?? '')}"><button class="x" type="button" data-del="s${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
+    <div class="ftable edit sk" id="fSk"><div class="fr fh"><span>스킬</span><span>피해량</span><span>지분 %</span><span>횟수</span><span>치적 %</span><span></span></div>${d.skills.map((s, i) => `<div class="fr" data-i="${i}" data-cd="${esc(s.cooldown_ratio ?? '')}"><input class="fin" data-s="name" value="${esc(s.name)}"><input class="fin num" data-s="damage" value="${s.damage != null ? (s.damage / 1e8).toFixed(2) + '억' : ''}"><input class="fin num" data-s="share" value="${esc(s.share ?? '')}"><input class="fin num" data-s="casts" value="${esc(s.casts ?? '')}"><input class="fin num" data-s="crit" value="${esc(s.crit ?? '')}"><button class="x" type="button" data-del="s${i}" aria-label="지우기">✕</button></div>`).join('')}</div>
     <button class="ghost small" type="button" data-add="s">+ 스킬 추가</button>
     <div class="drow"><button class="ghost" type="button" id="fCancel">취소</button><span class="sp"></span><button class="ghost" type="button" id="fPreview">전투 평가하기</button><button class="primary" type="button" id="fSave" ${localMode?"hidden disabled":""}>저장</button></div>
   </div>`;
@@ -2962,15 +3045,33 @@ function faReadForm(preserve=false) {
   const d = { content: (g('content') || '').trim(), duration_s: parseDur(g('duration')), total_damage: parseBig(g('total')), dps: parseBig(g('dps')), metrics: [], skills: [] };
   if(g('downtime'))d.downtime=parseP(g('downtime'));
   if(g('repeat'))d.repeat=parseP(g('repeat'));
+  if(root.querySelector('[data-k="nosup"]')?.checked)d.nosup=true;
   root.querySelectorAll('#fMet .fr').forEach(r => { const l = r.querySelector('[data-m="label"]').value.trim(); const v = parseP(r.querySelector('[data-m="value"]').value); if (preserve || (l && v != null)) d.metrics.push({ label: l, value: v }); });
   root.querySelectorAll('#fSk .fr:not(.fh)').forEach(r => {
     const q = k => r.querySelector(`[data-s="${k}"]`).value;
     const name = q('name').trim(); if (!name&&!preserve) return;
-    d.skills.push({ name, damage: parseBig(q('damage')), share: parseP(q('share')), casts: parseP(q('casts')), crit: parseP(q('crit')), cooldown_ratio: null, head: null, back: null });
+    d.skills.push({ name, damage: parseBig(q('damage')), share: parseP(q('share')), casts: parseP(q('casts')), crit: parseP(q('crit')), cooldown_ratio: parseP(r.dataset.cd), head: null, back: null });
   });
   if (!preserve&&d.dps == null && d.total_damage && d.duration_s) d.dps = d.total_damage / d.duration_s;
   if(!preserve&&d.total_damage>0)for(const s of d.skills)if(s.share==null&&s.damage!=null)s.share=s.damage/d.total_damage*100;
   return d;
+}
+
+// 평가 기준표: 지금 조회한 세팅으로 계산한 목표
+function benchTable(b){
+  if(!b||b.support||D.example||!D.armory?.ArmorySkills?.length)return '';
+  let t;try{t=Expect.bench(D.armory,b)}catch{return ''}
+  const own=new Set((b.share||[]).map(x=>x.split(/ ×| — /)[0]));
+  const l=t.skills.filter(x=>x.every&&x.kind!=='awake'&&own.has(x.name)).sort((x,y)=>y.hit/y.every-x.hit/x.every).slice(0,12),P=Expect.BENCH.POWER;
+  if(!l.length)return '';
+  const f1=v=>(+v).toFixed(1),blaster=t.skills.some(x=>x.kind==='mode');
+  return `<details class="bench"${(FA.records||[]).length?'':' open'}><summary>평가 기준 보기</summary>
+    <p>누가 올려도 같은 잣대로 봐요. 지금 조회한 세팅에서 목표를 계산하고, 예전 기록과는 비교하지 않아요.</p>
+    <div class="bench-g">${[['S','95점 이상','목표를 거의 다 채움'],['A','90점 이상','실측 세 판의 수준'],['B','80점 이상','한두 스킬이 모자람'],['C','80점 미만','빈 시간이나 버프 확인']].map(([g,p,d])=>`<div><b>${g}</b><span>${p}</span><small>${d}</small></div>`).join('')}</div>
+    <p><b>점수 = 사이클 × 화력.</b> 사이클은 목표 횟수를 채운 정도, 화력은 1회 피해가 목표에 닿은 정도예요.</p>
+    <table><thead><tr><th>스킬</th><th>목표 간격</th><th>5분에</th><th>1회 목표 피해</th></tr></thead><tbody>${l.map(x=>`<tr><td>${esc(x.name)}</td><td>${f1(x.every)}초</td><td>${f1(300/x.every)}회</td><td>${damage(x.hit*P)}</td></tr>`).join('')}</tbody></table>
+    ${blaster?`<p>포격 모드는 ${Expect.BENCH.GAP}초마다 한 번이 목표예요. 한 번에 집중포화 ${t.skills.find(x=>/집중포화/.test(x.name))?.uses||1}회, 곡사포 1회, 에너지 포 1회를 써요. 스틸 레인은 쿨타임이 끝난 뒤 다음 모드에서 써요.</p>`:''}
+    <p>1회 목표 피해는 서포터가 있는 파티 기준이에요. 서포터가 없었다면 입력 화면에서 표시하세요. 화력을 점수에서 빼요.${t.measured?'':' 이 직업은 실측한 전투가 없어 쿨타임으로만 만든 참고 기준이에요.'}</p></details>`;
 }
 
 function fightPanel() {
@@ -2991,7 +3092,7 @@ function fightPanel() {
     : `<div class="hist">${list.slice().reverse().map(r => `<button type="button" class="hrow${FA.view === r.id ? ' on' : ''}" data-rec="${esc(r.id)}"><span>${esc((r.savedAt || '').slice(0, 10))}</span><span class="hc">${esc(r.content || '—')}</span><span>${eokS(r.dps)}</span></button>`).join('')}</div>`;
   const cur = list && list.length ? (list.find(r => r.id === FA.view) || list[list.length - 1]) : null;
   const res = cur ? `<div class="sec">분석 결과 · ${esc((cur.savedAt || '').slice(0, 16).replace('T', ' '))}</div>${faResultHTML(cur, list)}<div class="drow"><span class="sp"></span><button class="ghost small" type="button" data-delrec="${esc(cur.id)}">이 기록 지우기</button></div>` : '';
-  return msg + up + res + `<div class="sec">기록</div>` + hist;
+  return msg + up + benchTable(DEAL.chars[name]) + res + `<div class="sec">기록</div>` + hist;
 }
 async function faLoad(name) {
   const ticket=FA.loading=Symbol();
@@ -4235,6 +4336,12 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .gear-controls input{background:#a3a29d}.gear-controls input:checked{background:var(--ver)}
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
+/* 전투 평가 기준표 */
+.bench{background:var(--glass);border-radius:var(--r);padding:18px 24px;margin:14px 0 22px;word-break:keep-all;line-height:1.6}.bench summary{cursor:pointer;font-size:17px;font-weight:600;letter-spacing:-.03em}.bench p{font-size:14px;color:var(--slate);margin:12px 0 0!important}.bench p b{color:var(--ink)}
+.bench-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}.bench-g div{background:var(--plate);border-radius:10px;padding:12px 14px}.bench-g b{font-size:24px;font-weight:540;line-height:1.1;color:var(--ver);margin-right:8px}.bench-g span{font-size:14px;font-weight:600}.bench-g small{display:block;font-size:13px;color:var(--slate);margin-top:4px}
+.bench table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}.bench th{font-weight:500;font-size:13px;color:var(--slate);padding:6px 0 6px 6px}.bench td{padding:9px 0 9px 6px;border-top:1px solid var(--hair)}.bench :is(th,td):first-child{text-align:left;padding-left:0}
+.fcheck{display:flex!important;align-items:center;gap:8px;align-self:end;padding:10px 0}.fcheck input{width:20px;height:20px;accent-color:var(--arc)}
+@media(max-width:600px){.bench{padding:16px 18px}.bench-g{grid-template-columns:1fr 1fr}}
 /* 포격 모드 유효율 */
 .lb-phase{margin-top:18px;border-top:1px solid var(--hair);padding-top:16px;word-break:keep-all}.lb-phase h4{margin:0 0 6px;font-size:16px;font-weight:600;letter-spacing:-.03em}.lb-phase p{margin:0!important;padding:0!important;font-size:13px;color:var(--slate);line-height:1.6}
 .lb-phase table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}.lb-phase th{font-weight:500;font-size:13px;color:var(--slate);padding:6px 0 6px 6px}.lb-phase td{padding:9px 0 9px 6px;border-top:1px solid var(--hair)}.lb-phase :is(th,td):first-child{text-align:left;padding-left:0}.lb-phase td b{color:var(--arc)}

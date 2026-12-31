@@ -3195,7 +3195,7 @@ const Co = (() => {
   const est = names => { let a = 0, m = 1, d = 0; for (const n of names) { a += C[n].atk || 0; m *= C[n].mul || 1; if (C[n].df) d = 1; } return Math.round(((1 + a / 100) * m * (d ? 1.06 : 1) - 1) * 100); };
   const RANK = {
     deal: [['에아달린', '내 딜이 가장 많이 올라요. 전설 상자 1순위'], ['라하르트', '적을 약하게 만들고 본인 딜도 높아요. 상자 2순위'], ['아델', '퀘스트로 받는 전설. 본인 딜이 높아요'], ['다르시', '라하르트가 없을 때 방어력 감소 담당'], ['아르노', '퀘스트로 받는 영웅 중 1순위'], ['니나브', '시너지는 없지만 본인 딜이 가장 높아요'], ['검은이빨', '바다 동료가 혼자라 아무 조합에나 들어가요'], ['유즈', '라하르트와 역할이 같아요. 없으면 영웅 상자 1순위'], ['티엔', '니나브와 엘가시아 조합을 맞출 때'], ['아자키엘', '서포터는 한 명만 되니 에아달린이 없을 때 써요'], ['바스키아', '본인 딜만 올라요']],
-    sup: [['라하르트', '방어력 감소와 본인 딜을 함께 챙겨요. 상자 1순위'], ['아델', '퀘스트로 받고, 파티 공격력도 올려요'], ['니나브', '내 딜이 약한 만큼 동료 딜이 중요해요'], ['다르시', '방어력 감소와 부위 파괴'], ['아르노', '적이 받는 피해 +6%'], ['검은이빨', '본인 딜 위주'], ['유즈', '방어력 감소가 필요할 때'], ['티엔', '니나브와 함께'], ['바스키아', '라하르트가 없을 때 채우기'], ['에아달린', '보호막·회복이 나와 겹쳐요'], ['아자키엘', '에아달린과 같은 이유로 뒤로']]
+    sup: [['라하르트', '방어력 감소와 본인 딜을 함께 챙겨요. 상자 1순위'], ['아델', '퀘스트로 받고, 파티 공격력도 올려요'], ['검은이빨', '바다 동료가 혼자라 본인 공격력이 바로 올라요'], ['니나브', '동료 전투력이 가장 높아요. 검은이빨과 비슷한 후보'], ['다르시', '방어력 감소와 부위 파괴. 라하르트와 역할이 겹쳐요'], ['아르노', '영웅 중 1순위. 전설 딜러 셋을 모으기 전까지 써요'], ['유즈', '라하르트가 없어 방어력 감소가 필요할 때'], ['티엔', '니나브와 함께'], ['바스키아', '라하르트가 없을 때 채우기'], ['에아달린', '보호막과 회복이 나와 겹쳐요'], ['아자키엘', '에아달린과 같은 이유로 뒤로']]
   };
   const COMBO = {
     deal: [['종합 1위', '피해 증가 + 방어력 감소', ['라하르트', '아델', '에아달린'], ['베른 3명이라 동료 추가 피해 5%', '인벤과 모코코 가이드가 함께 추천해요', '아델 대신 아르노를 넣어도 거의 같아요']],
@@ -3203,9 +3203,10 @@ const Co = (() => {
       ['상자 없이 시작', '퀘스트로 모두 받는 조합', ['아델', '아르노', '아자키엘'], ['세 명 다 퀘스트 보상이에요', '전설 상자가 생기면 아자키엘부터 에아달린으로 바꿔요']],
       ['치명타', '엘가시아 3명', ['니나브', '티엔', '아자키엘'], ['동료 치명타 적중률 7.5%', '니나브가 있으면 고를 만해요']],
       ['무력화 · 부위 파괴', '기믹이 급할 때', ['라하르트', '다르시', '아르노'], ['받는 무력화 +20%, 부위 파괴 3레벨', '로웬 2명이라 동료 무력화 5%']]],
-    sup: [['종합 1위', '적 약화 + 동료 딜', ['라하르트', '아델', '아르노'], ['적 방어력을 깎고 받는 피해도 늘려요', '아델과 아르노는 퀘스트로 받아요']],
+    sup: [['종합 1위', '적 약화 + 동료 딜', ['라하르트', '아델', '검은이빨'], ['라하르트와 아델이 먼저예요', '검은이빨은 25레벨에 본인 공격력이 모두 12% 올라요', '세 번째 자리는 니나브도 비슷한 후보예요']],
+      ['전설 딜러가 두 명뿐일 때', '세 번째 자리를 퀘스트 동료로', ['라하르트', '아델', '아르노'], ['아르노는 퀘스트로 받고 25레벨에 본인 공격력이 12% 올라요', '검은이빨이나 니나브를 25레벨까지 키우면 바꿔요']],
       ['라하르트가 없을 때', '퀘스트로 모두 받는 조합', ['아델', '아르노', '바스키아'], ['로웬 2명이라 동료 치명타 피해 10%']],
-      ['동료 딜 최대', '전투력이 높은 동료 위주', ['니나브', '라하르트', '아델'], ['내가 버프를 주고 동료가 때리는 구성']]]
+      ['동료 전투력 최대', '전투력이 높은 동료 위주', ['니나브', '라하르트', '아델'], ['동료 딜을 전투력대로 보면 1위인 조합이에요']]]
   };
   const LAND = [['베른', [['추가 피해', '1.66%', '3.33%', '5%']], '아델 · 에아달린 · 라하르트'], ['엘가시아', [['치명타 적중률', '2.5%', '5%', '7.5%']], '니나브 · 티엔 · 아자키엘'], ['로웬', [['무력화', '2.5%', '5%', '7.5%'], ['치명타 피해', '5%', '10%', '15%']], '다르시 · 바스키아 · 아르노'], ['림레이크', [['공격 속도', '2.5%', '', ''], ['치명타 피해', '5%', '', '']], '유즈'], ['바다', [['공격력 · 방어력', '4%', '없음', '']], '검은이빨']];
   // 원정대 동료: 등급이 높을수록 내 기본 공격력이 더 오르고, 같은 등급 안에서는 초반 토벌에 도움이 되는 순서. 순위가 확인된 동료 뒤는 태그로 고른다
@@ -3223,12 +3224,12 @@ const Co = (() => {
       <ol>${m.map(n => `<li><b>${n}</b><span>${grade(C[n].g)} ${C[n].role}</span></li>`).join('')}</ol>
       ${st.role === 'deal' ? `<p class="co-est"><span>내 딜 추정</span><b>+${est(m)}%</b></p>` : ''}
       <ul>${why.map(x => `<li>${x}</li>`).join('')}</ul></article>`).join('')}</div>
-      <p class="co-note">${st.role === 'deal' ? '내 딜 추정은 세 명 모두 25레벨이고 에아달린 구슬을 매번 먹을 때의 평균이에요. 방어력 감소는 겹치는지 확인되지 않아 한 명만 넣었고, 공격 속도는 뺐어요.' : '서포터 동료는 내가 서포터면 공격 지원 효과가 빠져요. 그래서 딜러 셋을 추천해요.'}</p>`,
+      <p class="co-note">${st.role === 'deal' ? '내 딜 추정은 세 명 모두 25레벨이고 에아달린 구슬을 매번 먹을 때의 평균이에요. 방어력 감소는 겹치는지 확인되지 않아 한 명만 넣었고, 공격 속도는 뺐어요.' : '서포터 동료는 내가 서포터면 공격 지원 효과가 빠져요. 그래서 딜러 셋을 추천해요. 전설과 영웅의 실제 딜 차이는 공개된 기록이 없어서 세 번째 자리는 잠정 순위예요. 레벨이 많이 다르면 레벨이 높은 동료가 나아요.'}</p>`,
     fight: () => `${roleSwitch()}<p class="co-lead">${st.role === 'deal' ? '내 딜 증가와 동료 본인 딜을 함께 보고, 위에서부터 차례로 얻는다고 가정한 순서예요.' : '내가 서포터일 때 파티 딜이 많이 오르는 순서예요. 동료 본인 딜을 더 크게 봤어요.'}<br>전설은 얻기만 해도 내 기본 공격력이 <b>0.1%</b>, 영웅은 <b>0.08%</b> 올라요.</p>
       <ol class="co-rank">${RANK[st.role].map(([n, why], i) => { const c = C[n], p = est([n]); return `<li><div class="who"><i>${i + 1}</i><div><h3>${n} ${grade(c.g)}</h3><p>${c.el}속성 · ${c.role} · #${c.land}</p></div></div>
         <p class="why">${why}${st.role === 'deal' && p ? `<b>내 딜 약 +${p}% <small>25레벨 기준</small></b>` : ''}</p>
         <div class="fx"><section><h4>데려가면 바로</h4>${c.e.length ? `<ul>${c.e.map(eff).join('')}</ul>` : '<p class="none">확인된 버프가 없어요</p>'}</section><section><h4>25레벨부터</h4><ul>${eff(c.u)}</ul></section></div></li>`; }).join('')}</ol>`,
-    exp: () => `<p class="co-lead">전투에는 못 데려가지만, 얻으면 내 기본 공격력이 조금 오르고 동료 원정대가 강해져요. 번호는 먼저 얻으면 좋은 순서예요.</p>
+    exp: () => `<p class="co-lead">전투에는 못 데려가지만, 얻으면 내 기본 공격력이 조금 오르고 동료 원정대가 강해져요. 번호는 먼저 얻으면 좋은 순서예요. 시즌이 바뀌어도 얻은 동료는 초기화 목록에 없어요.</p>
       <div class="co-exp">${EXP.map(([g, , n, l, k]) => `<section><h3>${g} <small>${n}명</small></h3><div class="hd"><span>동료</span><span>얻자마자</span><span>25레벨</span></div><ol>${l.map(([nm, a, b], i) => `<li${i < k ? '' : ' class="rest"'}><i>${i < k ? i + 1 : ''}</i><b>${nm}</b><span>${a}</span><span${b ? '' : ' class="q"'}>${b || '미확인'}</span></li>`).join('')}</ol></section>`).join('')}</div>
       <p class="co-note">번호가 없는 동료는 순위를 정할 자료가 없어요. 필요한 효과를 보고 고르면 돼요. 이 효과는 모두 동료 원정대 안에서만 적용돼요.</p>`,
     rule: () => `<div class="co-rules">
@@ -3244,11 +3245,29 @@ const Co = (() => {
         <div><dt>125</dt><dd><b>세 번째 태그</b>자기 속성 피해 10%. 태그 수치를 다시 돌릴 수 있어요.</dd></div></dl></section>
       <section><h3>동료 원정대 안에서만</h3><dl class="wide">
         <div><dt>보조 슬롯</dt><dd>넣은 동료의 배치 효과가 모든 동료에게 붙어요. 니나브는 치명타 피해가 150레벨에 75%까지 올라요.</dd></div>
-        <div><dt>무구 6종</dt><dd>가지고만 있어도 모든 동료가 강해져요.</dd></div>
+        <div><dt>무구 6종</dt><dd>가지고만 있어도 모든 동료가 강해져요. 강화는 시즌마다 초기화돼요.</dd></div>
         <div><dt>아티팩트</dt><dd>시즌 아티팩트는 시즌이 끝나면 사라지고, 영구 아티팩트는 남아요.</dd></div>
-        <div><dt>연구 · 탐사</dt><dd>넣은 동료의 전투력이 높을수록 비용과 시간이 줄어요.</dd></div></dl></section></div>`
+        <div><dt>연구 · 탐사</dt><dd>넣은 동료의 전투력이 높을수록 비용과 시간이 줄어요. 진행도는 시즌마다 초기화돼요.</dd></div></dl></section></div>`
   };
-  const VIEWS = [['combo', '추천 조합'], ['fight', '전투 동료 순위'], ['exp', '원정대 동료 순위'], ['rule', '효과 규칙']];
+  // 시즌: 2026-12-23 공지 기준. gone 다음 시즌에 초기화 · keep 공지에 유지로 적혔거나 초기화 목록에 없음 · ask 공지에 안내가 없음
+  const SEASON = {
+    end: Date.UTC(2027, 2, 17),
+    gone: [['토벌', '진행한 단계가 처음으로 돌아가요'], ['탐사', '열어 둔 지역이 다시 잠겨요'], ['연구', '진행한 연구가 모두 사라져요'], ['무구', '강화 단계와 추가 능력치가 사라져요'], ['시즌 아티팩트', '토벌에서 모은 아티팩트가 사라져요'], ['파견', '진행한 단계가 사라져요']],
+    keep: [['영구 아티팩트', '공지에 계속 유지된다고 적혀 있어요', 1], ['얻은 동료', '등급과 상관없이 40명 모두'], ['동료 레벨', '레벨로 연 고유 효과와 태그도 함께'], ['내 기본 공격력', '동료 등급과 레벨로 오르는 수치라서'], ['타이틀 수치', '125레벨부터 바꾸는 옵션']],
+    ask: [['성장의 비약 · 각성의 비약', '동료 레벨 재료'], ['무구 강화석 · 조율석', '무구 재료'], ['촉매', '연구 재료'], ['지도 · 가속 칩', '파견 · 탐사 재료'], ['동료 원정대 주화', '시즌이 끝나면 토벌 단계에 따라 받아요']]
+  };
+  VIEW.season = () => {
+    const now = new Date(Date.now() + 9 * 36e5), d = Math.round((SEASON.end - Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / 864e5);
+    const li = l => `<ul>${l.map(([n, t, k]) => `<li><b>${n}${k ? '<i>공지 확인</i>' : ''}</b><span>${t}</span></li>`).join('')}</ul>`;
+    return `<section class="co-sn-top"><div><h3>첫 시즌</h3><p>2027년 3월 17일 수요일 정기 점검 전까지</p></div><b>${d > 0 ? d + '일 남음' : '시즌 종료'}</b></section>
+      <div class="co-sn">
+        <section class="gone"><h3>초기화돼요</h3><p>동료 원정대에서 쌓은 진행도예요. 다음 시즌이 시작되면 처음부터 다시 해요.</p>${li(SEASON.gone)}</section>
+        <section class="keep"><h3>유지돼요</h3><p>동료 자체와 내 캐릭터에 붙는 효과예요. 영구 아티팩트 말고는 공지의 초기화 목록에 없는 항목이에요.</p>${li(SEASON.keep)}</section>
+        <section class="ask"><h3>아직 몰라요</h3><p>남은 재료가 다음 시즌으로 넘어가는지는 공지에 없어요. 시즌이 끝나기 전에 안내를 확인하세요.</p>${li(SEASON.ask)}</section>
+        <section class="todo"><h3>시즌이 끝나기 전에</h3><ol><li><b>쌓인 보상 받기</b><span>시즌이 끝나면 토벌과 탐사 보상을 받을 수 없어요.</span></li><li><b>토벌 단계 올리기</b><span>마지막 단계에 따라 동료 원정대 주화를 받아요.</span></li><li><b>비약은 동료 레벨에 쓰기</b><span>동료 레벨은 초기화 목록에 없어요.</span></li></ol></section>
+      </div>`;
+  };
+  const VIEWS = [['combo', '추천 조합'], ['fight', '전투 동료 순위'], ['exp', '원정대 동료 순위'], ['rule', '효과 규칙'], ['season', '시즌 정보']];
   function html() {
     return `<div class="co"><div class="co-top"><h2>전투 동료</h2><p>파티에는 동료 3명, 그중 서포터는 1명까지 넣을 수 있어요.</p></div>
       <div class="co-views" role="group" aria-label="보기">${VIEWS.map(([k, l]) => `<button type="button" data-cov="${k}" aria-pressed="${st.view === k}">${l}</button>`).join('')}</div>
@@ -4207,9 +4226,16 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .co-rules dl div{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--hair)}.co-rules dl div:first-child{border:0;padding-top:0}.co-rules dl div:last-child{padding-bottom:0}
 .co-rules dt{font-size:24px;font-weight:500;letter-spacing:-.04em;line-height:1.1}.co-rules dd{font-size:14px;color:var(--slate)}.co-rules dd b{display:block;color:var(--ink);font-size:15px;font-weight:600}
 .co-rules dl.wide div{grid-template-columns:92px 1fr}.co-rules dl.wide dt{font-size:15px;font-weight:600;letter-spacing:-.02em;line-height:1.55}
-@media(max-width:860px){.co-combos{grid-template-columns:minmax(0,1fr)}.co-rules{columns:1}.co-rank>li{grid-template-columns:minmax(0,1fr);gap:16px}.co-rank .fx{grid-column:1;grid-row:auto}}
+.co-sn-top{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;background:var(--dark);color:var(--on);border-radius:var(--r);padding:22px 24px}.co-sn-top p{color:#b4b3ae;font-size:14px;margin-top:3px}.co-sn-top>b{font-size:34px;font-weight:540;letter-spacing:-.045em;line-height:1.1;color:var(--mark)}
+.co-sn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.co-sn section{background:var(--glass);border-radius:var(--r);padding:24px;border-top:4px solid var(--hair)}
+.co-sn .gone{border-top-color:var(--ver)}.co-sn .keep{border-top-color:#2f7d4f}.co-sn .gone h3{color:var(--arc)}.co-sn .keep h3{color:#24653f}
+.co-sn p{font-size:14px;color:var(--slate);margin-top:6px}.co-sn :is(ul,ol){margin-top:14px}
+.co-sn li{padding:12px 0;border-top:1px solid var(--hair)}.co-sn li:last-child{padding-bottom:0}.co-sn li b{display:block;font-weight:600;font-size:16px;letter-spacing:-.02em}.co-sn li span{display:block;font-size:14px;color:var(--slate);margin-top:1px}
+.co-sn li i{font-style:normal;font-size:12px;font-weight:600;letter-spacing:0;background:#cfe3d5;color:#1d5334;border-radius:4px;padding:3px 7px;margin-left:8px;vertical-align:1px}
+.co-sn ol{counter-reset:n}.co-sn ol li{counter-increment:n;position:relative;padding-left:32px}.co-sn ol li::before{content:counter(n);position:absolute;left:0;top:11px;font-size:18px;font-weight:600;color:var(--arc)}
+@media(max-width:860px){.co-sn{grid-template-columns:minmax(0,1fr)}.co-combos{grid-template-columns:minmax(0,1fr)}.co-rules{columns:1}.co-rank>li{grid-template-columns:minmax(0,1fr);gap:16px}.co-rank .fx{grid-column:1;grid-row:auto}}
 @media(max-width:560px){#co{padding:32px 16px 64px}
- .co-views{display:grid;grid-template-columns:1fr 1fr}.co-views button{padding:12px 8px}
+ .co-views{display:grid;grid-template-columns:1fr 1fr}.co-views button{padding:12px 8px}.co-views button:last-child:nth-child(odd){grid-column:1/-1}.co-sn section,.co-sn-top{padding:20px 18px}
  .co-combo,.co-rank>li,.co-exp section,.co-rules section{padding:20px 18px}
  .co-combo ol{grid-template-columns:minmax(0,1fr);gap:6px}.co-combo ol li{display:flex;justify-content:space-between;align-items:center;padding:12px 14px}.co-combo ol b{margin:0}
  .co-rank .why{padding-left:0}.co-rank .fx{grid-template-columns:minmax(0,1fr);gap:18px}

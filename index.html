@@ -3958,7 +3958,7 @@ const MaxHit = (() => {
   const LV = { '공격력': 6.5, '추가 피해': 9.7, '보스 피해': 13 };
   // 이론상 서포터: 재련 25 · 아이템 레벨 1,825 · 위상 11 · 보석 12레벨 · 젬 Lv.120 · 코어 고대 20P, 연마는 모두 가호·성흔, 주입은 모두 최상급 스킬 위력 지원
   const IDEAL = [{ who: '바드', atk: 467000, id: 27.8, two: 19.24 }, { who: '발키리', atk: 574000, id: 15.56, two: 19.24 }].map(x => ({ ...x, brand: 16.38, sup: 29.8, ga: 9, hu: 9 }));
-  const ROWS = [['pot', '아드로핀'], ['gren', '암흑수류탄'], ['초구', '초구 풀버프'], ['밍삐', '밍삐 풀버프'], ['card', '카드 속성 피해'], ['stag', '무력화 추가 피해'], ['syn', '딜러 시너지 2개'], ['eng', '각인서 최대치 효과'], ['ideal', '이론상 서폿 풀버프'], ['sil', '에스더 실리안 효과'], ['grid', '아크그리드 최대치 효과']].sort((a, b) => a[1].length - b[1].length);
+  const ROWS = [['pot', '아드로핀'], ['gren', '암흑수류탄'], ['초구', '초구 풀버프'], ['밍삐', '밍삐 풀버프'], ['card', '카드 속성 피해'], ['stag', '무력화 추가 피해'], ['syn', '딜러 시너지 2개'], ['eng', '각인서 최대치 효과'], ['ideal', '이론상 서폿 풀버프'], ['sil', '에스더 실리안 효과'], ['slime', '프론티어 슬라임 버프'], ['grid', '아크그리드 최대치 효과']].sort((a, b) => a[1].length - b[1].length);
   const SUPS = ['초구', '밍삐', 'ideal'], ALL = ['pot', 'gren', 'card', 'stag', 'syn', 'eng', 'ideal', 'sil', 'grid'];
   const pc = v => 1 + v / 100, clean = s => strip(s).replace(/\s+/g, ' ').trim();
   const saved = store.get('loa-max', null), on = new Set(Array.isArray(saved?.on) ? saved.on.filter(k => ROWS.some(r => r[0] === k)) : ALL);
@@ -3990,10 +3990,10 @@ const MaxHit = (() => {
   const memo = { a: null, m: new Map() };
   function run(a, o) {
     if (memo.a !== a) { memo.a = a; memo.m = new Map(); }
-    const key = [o.grid, o.eng, o.stag, o.top, o.crit].map(x => x ? 1 : 0).join(''); if (memo.m.has(key)) return memo.m.get(key);
+    const key = [o.grid, o.eng, o.stag, o.top, o.crit, o.slime].map(x => x ? 1 : 0).join(''); if (memo.m.has(key)) return memo.m.get(key);
     let b = a, m = 1, atk = 0; if (o.grid) { const g = gridTop(a); b = g.a; m = g.m; atk = g.atk; }
     const list = engrave(a.ArmoryEngraving?.Effects, o.eng, o.stag); b = { ...b, ArmoryEngraving: { ...a.ArmoryEngraving, Effects: list } };
-    const d = Expect.dealer(b, { top: !!o.top, stagger: !!o.stag, crit: o.crit ? 9 : 0 });
+    const d = Expect.dealer(b, { top: !!o.top, stagger: !!o.stag, crit: (o.crit ? 9 : 0) + (o.slime ? 100 : 0) }); // 슬라임(투지 폭발): 치명타 적중률 +100%, 초과분은 다중 치명
     const v = { d, m, atk, was: list.find(e => e.was)?.was, by: new Map(d.skills.map(s => [s.name, s])) }; memo.m.set(key, v); return v;
   }
   const supOf = k => { const a = Vault.peek(k)?.d.armory, s = a && Expect.support(a); return s ? { who: k, ...s } : null; };
@@ -4001,7 +4001,7 @@ const MaxHit = (() => {
   function pool(a) { const st = (a.ArmoryProfile?.Stats || []).find(s => s.Type === '공격력'), own = num(st?.Value), base = num((clean((st?.Tooltip || []).join(' ')).match(/기본 공격력은 ([\d.,]+)/) || [])[1]) || own; return { own: own || 1, base: base || 1 }; }
   // 켠 항목 S, 시너지 keys일 때 스킬 하나의 배율과 피해
   function hit(a, S, name, keys, me, top) {
-    const q = { grid: S.has('grid'), eng: S.has('eng'), stag: S.has('stag'), top, crit: keys.has('crit') && !me.has('crit') };
+    const q = { grid: S.has('grid'), eng: S.has('eng'), stag: S.has('stag'), slime: S.has('slime'), top, crit: keys.has('crit') && !me.has('crit') };
     const v = run(a, q), s = v.by.get(name); if (!s) return null;
     const P = memo.pool ||= pool(a), adr = ((v.d.ctx.parts.find(p => /아드레날린/.test(p[0])) || [, 1])[1] - 1) * 100, A0 = P.own + P.base * adr / 100;
     const add = (S.has('pot') ? 30 : 0) + (S.has('sil') ? 6 : 0) + (keys.has('atk') && !me.has('atk') ? 6 : 0) + v.atk, A = A0 + P.base * add / 100;
@@ -4014,13 +4014,15 @@ const MaxHit = (() => {
     let b = null; for (const k of SUPS) if (S.has(k)) { const L = k === 'ideal' ? IDEAL : [supOf(k)].filter(Boolean); for (const x of L) if (!b || boost(x, A) > boost(b, A)) b = x; }
     if (b) m *= boost(b, A);
     const one = s.hit / s.critF * m;
-    return { s, sup: b, top: one * s.critTop * cri, extra: one * (s.critTop * cri + s.cd / 100), avg: one * (no + (s.critF - no) * cri), multi: Math.max(0, s.crit - 100) };
+    // 슬라임 버프를 받으면 다중 치명이 대부분 뜨므로 한 방에 한 겹을 넣고, 그다음 겹은 따로 보여 준다
+    const lay = S.has('slime') && s.crit > 100 ? 1 : 0, big = n => one * (s.critTop + n * s.cd / 100) * cri;
+    return { s, sup: b, top: big(lay), extra: big(lay + 1), avg: one * (no + (s.critF - no) * cri), lay, chance: lay ? Math.min(100, s.crit - 100) : 0, multi: Math.max(0, s.crit - 100 * (lay + 1)) };
   }
   // 시너지 둘: 내 스킬 전체를 사용 간격으로 가중해 가장 많이 오르는 조합
   const duo = new Map();
   function pair(a, S, me, syn, top) {
-    const key = [S.has('grid'), S.has('eng'), S.has('stag'), top].join(); if (duo.a !== a) { duo.clear(); duo.a = a; } if (duo.has(key)) return duo.get(key);
-    const X = new Set(['grid', 'eng', 'stag'].filter(k => S.has(k))), B = Expect.bench(a, DEAL.chars[current]), W = new Map(B.skills.map(s => [s.name, s.kind === 'awake' ? 0 : s.every ? 1 / s.every : 0]));
+    const key = [S.has('grid'), S.has('eng'), S.has('stag'), S.has('slime'), top].join(); if (duo.a !== a) { duo.clear(); duo.a = a; } if (duo.has(key)) return duo.get(key);
+    const X = new Set(['grid', 'eng', 'stag', 'slime'].filter(k => S.has(k))), B = Expect.bench(a, DEAL.chars[current]), W = new Map(B.skills.map(s => [s.name, s.kind === 'awake' ? 0 : s.every ? 1 / s.every : 0]));
     const names = run(a, { top }).d.skills.filter(s => !/\(1발\)/.test(s.name)).map(s => [s.name, W.get(s.of || s.name) || 0]).filter(x => x[1] > 0), use = ['dmg', 'pos', 'crit', 'critical', 'def', 'atk'];
     const kinds = new Map(); for (const r of syn.ref) { const k = r.keys.filter(x => use.includes(x) && !me.has(x) && !(x === 'pos' && me.has('dmg'))); if (!k.length) continue; const id = k.join(' '); if (!kinds.has(id)) kinds.set(id, { keys: k, jobs: [] }); kinds.get(id).jobs.push(r.name); }
     const K = [...kinds.values()], total = keys => names.reduce((n, [x, w]) => { const h = hit(a, X, x, keys, me, top); return n + (h ? w * (top ? h.top : h.avg) : 0); }, 0), base = total(new Set());
@@ -4060,13 +4062,14 @@ const MaxHit = (() => {
       ['이론상 서폿 풀버프', `재련 25, 장비 1,825, 위상 11, 12레벨 보석, 젬 Lv.120, 코어 고대 20P에 연마와 마력 주입까지 전부 최고 옵션인 ${I.who} 기준이에요. 실제로는 나오기 어려운 상한이에요.`],
       ['초구·밍삐 풀버프', '두 사람의 지금 세팅에서 낙인, 공격력 버프, 피해 증가 두 가지가 모두 켜진 순간이에요. 서폿은 한 명만 켤 수 있어요.'],
       ['에스더 실리안 효과', '레이드에서 부르는 실리안은 피해만 주고 버프가 없어요. 에스더 무기의 실리안 결속이 파티에 주는 공격력을 약 6%로 넣었어요.'],
+      ['프론티어 슬라임 버프', '가디언 프론티어에서 슬라임을 잡아 투지 게이지를 가득 채웠을 때예요. 치명타 적중률이 100% 올라서 치명타가 두 겹으로 터지는 다중 치명이 떠요. 쿨타임 20% 감소와 공격 속도 증가도 있지만 한 방 피해는 그대로예요. 동료와 혼자 들어가는 콘텐츠라 서폿·딜러 시너지와 실제로 같이 받을 수는 없어서, 모두 켜기에는 넣지 않았어요.'],
       ['아크그리드 최대치 효과', '코어는 모두 고대 20P, 공격력·추가 피해·보스 피해는 모두 Lv.120으로 올려요.']];
     return { main: `<div class="mx-grid"><div class="mx-left"><div class="mx-show"><div class="mx-mode" role="group" aria-label="피해 기준"><button type="button" data-mxmode="top" aria-pressed="${top}">치명타 한 방</button><button type="button" data-mxmode="avg" aria-pressed="${!top}">평균 피해</button></div>
       <div class="mx-name">${img(cur.s)}<span>${esc(n)}</span></div><div class="mx-num" aria-live="polite">${man(cur.max)}</div>
-      <dl><div><dt>버프 없이 지금 세팅</dt><dd>${man(cur.now)}</dd></div><div><dt>늘어난 배율</dt><dd>${(cur.max / cur.now).toFixed(2)}배</dd></div>${top && h.multi > 0 ? `<div><dt>다중 치명까지(${h.multi.toFixed(0)}% 확률)</dt><dd>${man(h.extra)}</dd></div>` : ''}</dl></div>${syns}</div>
+      <dl><div><dt>버프 없이 지금 세팅</dt><dd>${man(cur.now)}</dd></div><div><dt>늘어난 배율</dt><dd>${(cur.max / cur.now).toFixed(2)}배</dd></div>${top && h.lay ? `<div><dt>다중 치명이 뜰 확률</dt><dd>${h.chance.toFixed(0)}%</dd></div>` : ''}${top && h.multi > .5 ? `<div><dt>다중 치명${h.lay ? ' 두 번' : ''}까지(${h.multi.toFixed(0)}% 확률)</dt><dd>${man(h.extra)}</dd></div>` : ''}</dl></div>${syns}</div>
       <div class="mx-list"><div class="mx-all"><span>켤 효과</span><button type="button" data-mxall="1">모두 켜기</button><button type="button" data-mxall="0">모두 끄기</button></div>${rows}</div></div>
       <div class="mx-skills">${list.map(x => `<button type="button" data-mxskill="${esc(x.s.name)}" aria-pressed="${x === cur}">${img(x.s)}<span>${esc(x.s.name)}</span><i><u style="width:${(100 * x.max / max).toFixed(1)}%"></u></i><b>${man(x.max)}</b></button>`).join('')}</div>`,
-      why: `<dl class="mx-why">${what.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl><p class="mute small">스킬을 한 번 써서 모든 타격이 맞았을 때의 합이에요. ${top ? '치명타 한 방은 모든 타격이 치명타이고 백·헤드 어택에 성공했을 때예요.' : '평균 피해는 치명타와 백·헤드 어택 확률을 평균 낸 값이에요.'} 아드로핀, 암흑수류탄, 실리안, 부러진 뼈는 12월 23일 패치 전 자료라 지금과 다를 수 있어요.${known ? '' : ' 이 직업은 역산 자료가 없어 실제보다 낮게 나올 수 있어요.'}</p>` };
+      why: `<dl class="mx-why">${what.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl><p class="mute small">스킬을 한 번 써서 모든 타격이 맞았을 때의 합이에요. ${top ? '치명타 한 방은 모든 타격이 치명타이고 백·헤드 어택에 성공했을 때예요. 슬라임 버프를 켜면 다중 치명도 한 번 넣어요.' : '평균 피해는 치명타와 백·헤드 어택 확률을 평균 낸 값이에요.'} 아드로핀, 암흑수류탄, 실리안, 부러진 뼈는 12월 23일 패치 전 자료라 지금과 다를 수 있어요. 슬라임 버프는 공식 수치가 없어 유저가 확인한 값을 썼어요.${known ? '' : ' 이 직업은 역산 자료가 없어 실제보다 낮게 나올 수 있어요.'}</p>` };
   }
   const wrap = x => `<section class="mx" id="maxHit"><h2>내 스킬 데미지 몇까지 나올까?</h2>${x}</section>`;
   function html() {

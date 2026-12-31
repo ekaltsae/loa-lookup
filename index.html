@@ -3300,13 +3300,13 @@ $('hwOpen').addEventListener('click', () => HW.open());
 
 // ===== 숙제: 바로가기 원정대의 주간 레이드 체크와 골드 합계. 기록은 중계 서버에 저장하고, 고치기는 본캐 비밀번호로 =====
 const HW = (() => {
-  // 12/23 입장 조건·보상표: [난이도, 입장 레벨, 전투력, 총 골드, 귀속 골드]
+  // 12/23 보상표(파티 모드): [난이도, 예전 입장 레벨, 입장 전투력, 총 골드, 귀속 골드]. 12/30부터 아이템 레벨 조건이 없어져 전투력만 본다
   const RAIDS = [
     { id: 'bel', name: '벨가르딘', diffs: [['나이트메어', 1790, 8800, 75000, 0], ['마스터', 1765, 5700, 62000, 15500], ['하드', 1740, 3400, 50000, 25000], ['노말', 1715, 2000, 40000, 40000]] },
     { id: 'ser', name: '세르카', diffs: [['나이트메어', 1765, 6900, 64000, 16000], ['마스터', 1740, 4400, 50000, 25000], ['하드', 1715, 2650, 42000, 31500], ['노말', 1700, 1250, 30000, 30000]] },
     { id: 'cat', name: '지평의 성당', diffs: [['마스터', 1740, 3900, 50000, 50000], ['하드', 1715, 2350, 40000, 40000], ['노말', 1700, 1000, 30000, 30000]] }
   ];
-  const GOLD_RAIDS = 2, GOLD_CHARS = 6, MIN_LV = 1700;
+  const GOLD_RAIDS = 2, GOLD_CHARS = 6, MIN_LV = 1660, MIN_CP = 1000;
   const S = { owner: null, data: {}, pins: {}, roster: {}, cp: {}, loaded: false, msg: '', err: false, timer: null, saving: false };
   const lv = s => num(String(s ?? '').replace(/,/g, ''));
   const cpOf = s => num(String(s ?? '').replace(/,/g, ''));
@@ -3321,21 +3321,42 @@ const HW = (() => {
   const weekKey = () => new Date(weekStart() + 9 * 3600e3).toISOString().slice(0, 10);
   const fmtDay = t => { const d = new Date(t + 9 * 3600e3); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + '일월화수목금토'[d.getUTCDay()] + ')'; };
   const diffOf = (raid, d) => RAIDS.find(r => r.id === raid)?.diffs.find(x => x[0] === d);
-  const best = (raid, l, cp) => RAIDS.find(r => r.id === raid).diffs.find(x => l >= x[1] && (!cp || cp >= x[2]));
-  // 처음 보는 캐릭터: 벨가르딘·세르카에서 골드, 지평의 성당은 입장만 (둘 중 하나를 못 가면 지평의 성당에서 골드)
-  function plan(l, cp) {
-    const list = RAIDS.map(r => ({ id: r.id, d: best(r.id, l, cp) })).filter(x => x.d);
-    return Object.fromEntries(list.map((x, i) => [x.id, { d: x.d[0], g: i < GOLD_RAIDS }]));
+  const best = (raid, cp) => RAIDS.find(r => r.id === raid).diffs.find(x => cp >= x[2]);
+  // 12/30 이전에 저장한 기록이 자동으로 고른 난이도인지 가려내기 위한 예전 규칙(레벨 + 전투력)
+  const oldBest = (raid, l, cp) => RAIDS.find(r => r.id === raid).diffs.find(x => l >= x[1] && (!cp || cp >= x[2]))?.[0];
+  // 난이도는 지금 전투력으로 매번 다시 고른다. 직접 고른 난이도(m)와 '안 함'(skip), 이번 주에 이미 체크한 레이드는 그대로 둔다.
+  // 처음 보는 캐릭터: 벨가르딘·세르카에서 골드, 지평의 성당은 입장만
+  function plan(cp, s = {}, v2 = true, dn = {}) {
+    const raids = {}, skip = { ...(s.skip || {}) };
+    for (const { id } of RAIDS) {
+      const old = s.raids?.[id], b = cp ? best(id, cp)?.[0] : null;
+      if (old) {
+        const manual = old.m || !v2 && old.d !== oldBest(id, s.lv, s.cp);
+        const d = manual || dn[id] || !cp ? old.d : b;
+        if (d) raids[id] = { d, g: old.g, ...(manual ? { m: 1 } : {}) };
+        continue;
+      }
+      if (s.raids && !v2 && oldBest(id, s.lv, s.cp)) skip[id] = 1;
+      if (b && !skip[id]) raids[id] = { d: b, g: Object.values(raids).filter(x => x.g).length < GOLD_RAIDS && Object.values(s.raids || {}).filter(x => x.g).length < GOLD_RAIDS };
+    }
+    // 예전 기록의 골드 배정이 자동값(앞의 2곳) 그대로면, 새로 갈 수 있게 된 레이드까지 넣어 다시 배정한다
+    if (s.raids && !v2 && !Object.keys(dn).length) {
+      const auto = RAIDS.map(r => r.id).filter(id => oldBest(id, s.lv, s.cp));
+      if (auto.every((id, i) => s.raids[id] && s.raids[id].g === i < GOLD_RAIDS)) RAIDS.filter(r => raids[r.id]).forEach((r, i) => { raids[r.id].g = i < GOLD_RAIDS; });
+    }
+    return { raids, skip };
   }
-  function chars(owner) {
-    const d = S.data[owner] || {}, saved = d.chars || {}, sib = S.roster[owner];
-    const list = sib ? sib.filter(c => lv(c.ItemAvgLevel) >= MIN_LV).map(c => ({ name: c.CharacterName, cls: c.CharacterClassName, lv: lv(c.ItemAvgLevel) }))
-      : Object.entries(saved).map(([name, c]) => ({ name, cls: c.cls || '', lv: c.lv || 0 }));
-    list.sort((a, b) => b.lv - a.lv);
-    return list.map((c, i) => {
-      const s = saved[c.name] || {}, cp = cpOf(S.cp[c.name]) || s.cp || 0;
-      return { ...c, cp, on: s.on ?? true, gold: s.gold ?? (i < GOLD_CHARS), raids: s.raids || plan(c.lv, cp) };
+  function chars(owner, all = false) {
+    const d = S.data[owner] || {}, saved = d.chars || {}, sib = S.roster[owner], dn = done(owner);
+    const list = (sib ? sib.filter(c => lv(c.ItemAvgLevel) >= MIN_LV).map(c => ({ name: c.CharacterName, cls: c.CharacterClassName, lv: lv(c.ItemAvgLevel) }))
+      : Object.entries(saved).map(([name, c]) => ({ name, cls: c.cls || '', lv: c.lv || 0 }))).map(c => ({ ...c, cp: cpOf(S.cp[c.name]) || saved[c.name]?.cp || 0 }));
+    list.sort((a, b) => b.cp - a.cp || b.lv - a.lv);
+    const out = list.map((c, i) => {
+      const s = saved[c.name] || {};
+      return { ...c, on: s.on ?? true, gold: s.gold ?? (i < GOLD_CHARS), ...plan(c.cp, s, d.v === 2, dn[c.name]) };
     });
+    // 가장 낮은 난이도에도 못 들어가는 캐릭터는 목록에서 뺀다
+    return all ? out : out.filter(c => c.cp >= MIN_CP || !c.cp && c.lv >= 1700);
   }
   function done(owner) { const d = S.data[owner]; return d && d.week === weekKey() ? d.done || {} : {}; }
   // 레이드 1개 골드: 지정 캐릭터가 아니면 전액 귀속
@@ -3345,15 +3366,15 @@ const HW = (() => {
   }
   function sums(owner) {
     const dn = done(owner);
-    let plan = 0, got = 0, bound = 0, n = 0, m = 0;
+    let plan = 0, planBound = 0, got = 0, bound = 0, n = 0, m = 0;
     for (const c of chars(owner)) {
       if (!c.on) continue;
       for (const [id, r] of Object.entries(c.raids)) {
-        const g = gold(c, id, r); plan += g.total; n++;
+        const g = gold(c, id, r); plan += g.total; planBound += g.bound; n++;
         if (dn[c.name]?.[id]) { got += g.total; bound += g.bound; m++; }
       }
     }
-    return { plan, got, bound, trade: got - bound, n, m };
+    return { plan, planBound, planTrade: plan - planBound, got, bound, trade: got - bound, n, m };
   }
   async function api(path, opt = {}) {
     const r = await fetch(PROXY + '/hw' + path, { ...opt, headers: { accept: 'application/json', ...(opt.body ? { 'content-type': 'application/json' } : {}) } });
@@ -3406,37 +3427,47 @@ const HW = (() => {
     const d = S.data[owner] = S.data[owner] || {};
     if (d.week !== weekKey()) { d.week = weekKey(); d.done = {}; }
     d.chars = d.chars || {};
-    for (const c of chars(owner)) d.chars[c.name] = d.chars[c.name] || { on: c.on, gold: c.gold, raids: c.raids, cls: c.cls, lv: c.lv, cp: c.cp };
+    for (const c of chars(owner)) d.chars[c.name] = { on: c.on, gold: c.gold, raids: c.raids, skip: c.skip, cls: c.cls, lv: c.lv, cp: c.cp };
+    d.v = 2;
     fn(d); d.at = new Date().toISOString(); render(); queue(owner);
   }
+  const two = (t, b) => '<span class="hw-two"><span class="t">유통 <b>' + won(t) + '</b></span><span class="b">귀속 <b>' + won(b) + '</b></span></span>';
   function overview() {
     const all = CREW.map(o => ({ o, s: sums(o), set: !!S.data[o]?.chars }));
-    const tot = all.reduce((a, x) => ({ plan: a.plan + x.s.plan, got: a.got + x.s.got, trade: a.trade + x.s.trade }), { plan: 0, got: 0, trade: 0 });
-    return '<div class="hw-band">' + card(CREW.length + '명 이번 주 골드', won(tot.got), '예정 ' + won(tot.plan)) + card('유통 골드', won(tot.trade), '거래 가능') + card('초기화', fmtDay(weekStart() + 7 * 86400e3) + ' 06:00', '매주 수요일') + '</div>' +
+    const sum = k => all.reduce((a, x) => a + x.s[k], 0);
+    return '<div class="hw-band">' + card(CREW.length + '명 이번 주 골드', won(sum('got')), '예정 ' + won(sum('plan'))) + card('유통 골드', won(sum('trade')), '예정 ' + won(sum('planTrade'))) + card('귀속 골드', won(sum('bound')), '예정 ' + won(sum('planBound'))) + card('초기화', fmtDay(weekStart() + 7 * 86400e3) + ' 06:00', '매주 수요일') + '</div>' +
       '<div class="hw-owners">' + all.map(({ o, s, set }) => '<button type="button" class="hw-owner' + (S.owner === o ? ' on' : '') + '" data-hw="' + esc(o) + '"><b>' + esc(o) + '</b><span>' + (set ? won(s.got) + ' / ' + won(s.plan) + ' 골드' : '아직 설정 안 함') + '</span><span class="meter"><i style="width:' + (s.n ? s.m / s.n * 100 : 0) + '%"></i></span><small>' + (set ? '레이드 ' + s.m + ' / ' + s.n : '눌러서 원정대 불러오기') + '</small></button>').join('') + '</div>';
   }
   function detail(owner) {
     const list = chars(owner), dn = done(owner), s = sums(owner), mine = !!store.get('loa-pin-' + owner, '');
-    if (!list.length) return '<p class="mute">' + (S.roster[owner] === undefined ? '원정대를 불러오는 중…' : '1700 이상 캐릭터가 없어요.') + '</p>';
-    const gc = list.filter(c => c.on && c.gold).length;
-    const head = '<div class="hw-head"><h3>' + esc(owner) + ' 원정대</h3><span>' + won(s.got) + ' / ' + won(s.plan) + ' 골드 · 유통 ' + won(s.trade) + ' · 귀속 ' + won(s.bound) + '</span></div>' +
-      (mine ? '' : brief('보기만 할 수 있어요. 체크하면 ' + esc(owner) + '의 비밀번호를 물어봐요.')) + (gc > GOLD_CHARS ? warnNote('골드 지정 캐릭터가 ' + gc + '명이에요. 6명을 넘는 캐릭터의 골드는 전부 귀속으로 계산해요.') : '');
-    return head + list.map(c => {
+    if (!list.length) return '<p class="mute">' + (S.roster[owner] === undefined ? '원정대를 불러오는 중…' : '전투력 1,000 이상 캐릭터가 없어요.') + '</p>';
+    const gc = list.filter(c => c.on && c.gold).length, low = chars(owner, true).filter(c => !list.some(x => x.name === c.name) && c.cp);
+    const head = '<div class="hw-head"><h3>' + esc(owner) + ' 원정대</h3><span>' + won(s.got) + ' / ' + won(s.plan) + ' 골드</span></div>' +
+      '<div class="hw-split"><div><em>받은 골드</em>' + two(s.trade, s.bound) + '</div><div><em>이번 주 예정</em>' + two(s.planTrade, s.planBound) + '</div></div>' +
+      (mine ? '' : brief('보기만 할 수 있어요. 체크하면 ' + esc(owner) + '의 비밀번호를 물어봐요.')) + (gc > GOLD_CHARS ? warnNote('골드 지정 캐릭터가 ' + gc + '명이에요. 6명을 넘는 캐릭터의 골드는 전부 귀속이라 지정을 풀어 주세요.') : '');
+    return head + brief('난이도 아래 숫자가 <b>입장 전투력</b>이에요. 지금 전투력으로 갈 수 있는 가장 높은 난이도를 골라 뒀어요.') + list.map(c => {
+      let ct = 0, cb = 0;
       const raids = RAIDS.map(r => {
-        const p = c.raids[r.id], opts = r.diffs.filter(x => c.lv >= x[1]);
-        if (!opts.length) return '';
-        const g = p ? gold(c, r.id, p) : { total: 0 }, ok = p && (!c.cp || c.cp >= (diffOf(r.id, p.d)?.[2] || 0));
+        const p = c.raids[r.id], key = esc(c.name) + '|' + r.id, isDone = !!dn[c.name]?.[r.id];
+        const g = p ? gold(c, r.id, p) : { total: 0, bound: 0 }, need = p ? diffOf(r.id, p.d)?.[2] || 0 : 0, ok = !p || !c.cp || c.cp >= need;
+        ct += g.total - g.bound; cb += g.bound;
+        const top = c.cp ? best(r.id, c.cp)?.[0] : null;
         return '<div class="hw-raid' + (p ? '' : ' off') + '">' +
-          '<label class="hw-check"><input type="checkbox" data-done="' + esc(c.name) + '|' + r.id + '"' + (dn[c.name]?.[r.id] ? ' checked' : '') + (p ? '' : ' disabled') + '><span>' + r.name + '</span></label>' +
-          '<select data-diff="' + esc(c.name) + '|' + r.id + '" aria-label="' + r.name + ' 난이도"><option value="">안 함</option>' + opts.map(x => '<option' + (p?.d === x[0] ? ' selected' : '') + '>' + x[0] + '</option>').join('') + '</select>' +
-          '<label class="hw-gold"><input type="checkbox" data-gold="' + esc(c.name) + '|' + r.id + '"' + (p?.g ? ' checked' : '') + (p ? '' : ' disabled') + '>골드</label>' +
-          '<span class="hw-g">' + (p?.g ? won(g.total) : '—') + (p && !ok ? ' <i class="down">전투력 부족</i>' : '') + '</span></div>';
+          '<div class="hw-r1"><label class="hw-check"><input type="checkbox" data-done="' + key + '"' + (isDone ? ' checked' : '') + (p ? '' : ' disabled') + '><span>' + r.name + '</span></label>' +
+          '<label class="hw-gold"><input type="checkbox" data-gold="' + key + '"' + (p?.g ? ' checked' : '') + (p ? '' : ' disabled') + '>골드 받기</label></div>' +
+          '<div class="hw-diffs" role="group" aria-label="' + r.name + ' 난이도">' + [...r.diffs].reverse().map(x => {
+            const on = p?.d === x[0], can = !c.cp || c.cp >= x[2];
+            return '<button type="button" data-pick="' + key + '|' + x[0] + '" aria-pressed="' + on + '"' + (can || on ? '' : ' disabled') + '><b>' + x[0] + '</b><small>' + won(x[2]) + '</small></button>';
+          }).join('') + '<button type="button" class="none" data-pick="' + key + '|" aria-pressed="' + !p + '"><b>안 함</b></button></div>' +
+          '<div class="hw-g2">' + (!p ? '<span class="mute">—</span>' : p.g ? two(g.total - g.bound, g.bound) : '<span class="mute">골드 안 받음</span>') +
+          (p && !ok ? '<i class="down">전투력 ' + won(Math.ceil(need - c.cp)) + ' 부족</i>' : p && top && p.d !== top ? '<i class="mute">' + top + '까지 입장 가능</i>' : '') + '</div></div>';
       }).join('');
       const golds = Object.values(c.raids).filter(r => r.g).length;
-      return '<div class="hw-char' + (c.on ? '' : ' hide') + '"><div class="hw-cname"><b>' + esc(c.name) + '</b><span>' + esc(c.cls) + ' · ' + c.lv.toFixed(2) + (c.cp ? ' · 전투력 ' + won(Math.round(c.cp)) : '') + '</span>' +
+      return '<div class="hw-char' + (c.on ? '' : ' hide') + '"><div class="hw-cname"><b>' + esc(c.name) + '</b><span>' + esc(c.cls) + ' · ' + (c.cp ? '전투력 <strong>' + won(Math.floor(c.cp)) + '</strong>' : S.cp[c.name] === '' ? '전투력을 못 불러왔어요' : '전투력 확인 중') + ' · Lv.' + c.lv.toFixed(2) + '</span>' +
         '<span class="hw-tools"><label><input type="checkbox" data-gc="' + esc(c.name) + '"' + (c.gold ? ' checked' : '') + '>골드 지정</label><label><input type="checkbox" data-on="' + esc(c.name) + '"' + (c.on ? ' checked' : '') + '>숙제</label></span></div>' +
-        (c.on ? raids + (golds > GOLD_RAIDS ? warnNote('골드 받는 레이드가 ' + golds + '개예요. 캐릭터당 ' + GOLD_RAIDS + '개까지 골드를 받아요.') : '') : '') + '</div>';
-    }).join('') + brief('난이도는 입장 레벨과 전투력을 함께 보고 가장 높은 곳을 먼저 골라 둬요. 골드 지정은 원정대에서 유통 골드를 받는 6명이고, 나머지는 전액 귀속이에요. 더보기 비용은 빼지 않았어요.');
+        (c.on ? raids + '<div class="hw-sum"><span>주간 합계 <b>' + won(ct + cb) + '</b></span>' + two(ct, cb) + '</div>' + (golds > GOLD_RAIDS ? warnNote('골드 받는 레이드가 ' + golds + '개예요. 캐릭터당 ' + GOLD_RAIDS + '개까지 골드를 받아요.') : '') : '') + '</div>';
+    }).join('') + (low.length ? brief('입장 전투력(1,000)이 안 되는 캐릭터: ' + low.map(c => esc(c.name) + ' ' + won(Math.floor(c.cp))).join(', ')) : '') +
+      brief('난이도를 직접 누르면 그 난이도로 고정돼요. 골드는 파티 모드 기준이고 동료 모드는 전액 귀속이에요. 골드 지정이 아닌 캐릭터도 전액 귀속이에요. 더보기 비용은 빼지 않았어요.');
   }
   function render() {
     const el = $('hw'); if (!el || el.hidden) return;
@@ -3455,17 +3486,25 @@ const HW = (() => {
   function bind() {
     const el = $('hw');
     el.addEventListener('click', e => {
+      const pick = e.target.closest('[data-pick]');
+      if (pick && S.owner) {
+        const [n, id, d] = pick.dataset.pick.split('|');
+        return edit(S.owner, x => {
+          const c = x.chars[n]; c.skip = c.skip || {};
+          if (d) { c.raids[id] = { d, g: c.raids[id]?.g ?? Object.values(c.raids).filter(y => y.g).length < GOLD_RAIDS, ...(d === best(id, c.cp)?.[0] ? {} : { m: 1 }) }; delete c.skip[id]; }
+          else { delete c.raids[id]; c.skip[id] = 1; if (x.done[n]) delete x.done[n][id]; }
+        });
+      }
       const b = e.target.closest('[data-hw]'); if (!b) return;
       S.owner = b.dataset.hw; S.msg = ''; render(); roster(S.owner);
     });
     el.addEventListener('change', e => {
       const t = e.target, o = S.owner; if (!o) return;
-      const [n, id] = String(t.dataset.done || t.dataset.diff || t.dataset.gold || t.dataset.gc || t.dataset.on || '').split('|');
+      const [n, id] = String(t.dataset.done || t.dataset.gold || t.dataset.gc || t.dataset.on || '').split('|');
       if (!n) return;
       edit(o, d => {
         const c = d.chars[n];
         if (t.dataset.done) { d.done[n] = d.done[n] || {}; if (t.checked) d.done[n][id] = true; else delete d.done[n][id]; }
-        else if (t.dataset.diff) { if (t.value) c.raids[id] = { d: t.value, g: c.raids[id]?.g ?? true }; else { delete c.raids[id]; if (d.done[n]) delete d.done[n][id]; } }
         else if (t.dataset.gold) c.raids[id].g = t.checked;
         else if (t.dataset.gc) c.gold = t.checked;
         else if (t.dataset.on) c.on = t.checked;
@@ -4015,6 +4054,39 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .gear-controls input{background:#a3a29d}.gear-controls input:checked{background:var(--ver)}
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
+/* 숙제: 난이도 칸마다 입장 전투력, 골드는 유통(주황)과 귀속(회색)으로 나눔 */
+.hw-band{grid-template-columns:repeat(4,1fr)}
+.hw-two{display:inline-flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--slate)}
+.hw-two span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--mark)}
+.hw-two .b::before{background:#a3a29d}
+.hw-two b{color:var(--ink);font-weight:600}
+.hw-split{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.hw-split div{flex:1 1 260px;background:var(--plate);border-radius:12px;padding:12px 16px}
+.hw-split em{display:block;font-style:normal;font-size:12px;color:var(--slate);margin-bottom:4px}
+.hw-split .hw-two{font-size:15px}
+.hw-char{padding:16px 18px;border-radius:var(--r)}
+.hw-cname{align-items:center}.hw-cname>span{font-size:13px;color:var(--slate)}.hw-cname strong{color:var(--ink);font-weight:600}
+.hw-raid{grid-template-columns:132px minmax(0,1fr) 196px;gap:10px 18px;padding:12px 0}
+.hw-raid.off .hw-check{opacity:.5}
+.hw-r1{display:grid;gap:4px}.hw-check span{font-weight:600}.hw-gold{color:var(--slate)}
+.hw-diffs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 54px;gap:6px}
+.hw-diffs button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:46px;padding:5px 2px;border:0;border-radius:var(--rs);background:var(--plate);color:var(--ink);cursor:pointer;white-space:nowrap}
+.hw-diffs b{font-size:13px;font-weight:600;letter-spacing:-.03em}.hw-diffs small{font:500 11px/1.4 var(--mono);color:var(--slate)}
+.hw-diffs button:not(:disabled):hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.hw-diffs button[aria-pressed=true]{background:var(--dark);color:var(--on)}.hw-diffs button[aria-pressed=true] small{color:var(--mark)}
+.hw-diffs button:disabled{background:none;box-shadow:inset 0 0 0 1px var(--hair);color:#8b8a85;cursor:not-allowed}.hw-diffs button:disabled small{color:#8b8a85}
+.hw-diffs .none{grid-column:-2;background:none}.hw-diffs .none b{font-weight:500;font-size:12px;color:var(--slate)}
+.hw-diffs .none[aria-pressed=true]{background:#c6c5c0}.hw-diffs .none[aria-pressed=true] b{color:var(--ink)}
+.hw-g2{text-align:right;font-size:13px}.hw-g2 .hw-two{display:grid;gap:2px;justify-content:end}.hw-g2 i{display:block;font-style:normal;font-size:12px;margin-top:2px}
+.hw-sum{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;border-top:1px solid var(--hair);padding-top:12px;font-size:13px;color:var(--slate)}.hw-sum>span:first-child b{color:var(--ink);font-size:15px}
+@media(max-width:760px){
+ .hw-band{grid-template-columns:1fr 1fr}.hw-band .tile+.tile{border-left:0;border-top:0}.hw-band .tile:nth-child(even){border-left:1px solid var(--hair)}.hw-band .tile:nth-child(n+3){border-top:1px solid var(--hair)}
+ .hw-char{padding:14px}.hw-raid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .hw-r1{display:flex;justify-content:space-between;align-items:center}
+ .hw-diffs{grid-template-columns:repeat(4,minmax(0,1fr)) 42px;gap:4px}.hw-diffs b{font-size:12px}
+ .hw-g2{text-align:left;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.hw-g2 .hw-two{display:inline-flex;gap:4px 16px}.hw-g2 i{margin:0}
+ .hw-tools{margin-left:0;width:100%}
+}
 footer .fmark{font-weight:560}
 </style>
 <script>

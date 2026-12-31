@@ -74,7 +74,7 @@ a{color:inherit}
   <div class="wrap navin">
     <div class="navl">
       <a class="logo" href="./" id="home" aria-label="LOA LOOKUP 메인 검색으로 돌아가기"><span class="wm" aria-hidden="true">LOA LOOKUP</span></a>
-      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li></ul>
+      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li><li><a href="#co" id="toCo">동료</a></li></ul>
     </div>
   </div>
 </header>
@@ -95,7 +95,7 @@ body.compact .lede{display:none}
 .badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--cobalt);background:var(--aqua);box-shadow:var(--shadow-s);padding:7px 14px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;margin:18px 0 0}
 .badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--cobalt)}
 .crewsec{border-top:1px solid var(--cobalt);border-bottom:1px solid var(--cobalt);padding:28px 0}
-.hwopen{margin-top:18px}
+.hwopen{margin:18px 6px 0 0}
 .hw-sec{padding:40px 0 70px}
 .hw-sec h2{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;font-weight:400;margin:6px 0 8px;line-height:1}
 .hw-sec .kicker{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
@@ -151,9 +151,11 @@ body.compact .lede{display:none}
     <div class="crew" id="crew" aria-label="바로가기"></div>
     <div class="chips" id="recent"></div>
     <button type="button" class="ghost hwopen" id="hwOpen">이번 주 숙제 · 7명 골드 보기 →</button>
+    <button type="button" class="ghost hwopen" id="coOpen">전투 동료 효과 보기 →</button>
   </div>
 </section>
 <main class="wrap" id="hw" hidden></main>
+<main class="wrap" id="co" hidden></main>
 
 <style>
 .profile{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:stretch;padding:56px 0 0}
@@ -708,7 +710,7 @@ function show(name, d) {
   if(CREW.includes(name)&&!D)tab='dl';
   D = d; current = name; status('');
   document.body.classList.add('compact');
-  $('hw').hidden = true;
+  $('hw').hidden = true; $('co').hidden = true;
   $('res').hidden = false;
   const P = d.armory.ArmoryProfile || {};
   $('pMeta').textContent = [P.ServerName, P.CharacterClassName, P.CharacterLevel != null ? 'Lv.' + P.CharacterLevel : ''].filter(Boolean).join(' · ');
@@ -767,12 +769,12 @@ function setPortrait(img, src) {
   copy.src = src + (src.includes('?') ? '&' : '?') + 'tone=1';
 }
 
-const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
+const TABS = [['eq', '장비'], ['dl', '딜 분석'], ['fa', '전투 분석'], ['eng', '각인'], ['ap', '아크패시브'], ['ag', '아크그리드'], ['sy', '직업별 시너지'], ['co', '동료'], ['sk', '스킬'], ['sib', '원정대'], ['raw', '원본 데이터']];
 function renderTabs() {
   const has = !!(D && D.armory && D.armory.ArmoryProfile && (Object.hasOwn(DEAL.chars,D.armory.ArmoryProfile.CharacterName) || D.armory.ArmorySkills?.length));
   const crew = !!(D && D.armory && D.armory.ArmoryProfile && CREW.includes(D.armory.ArmoryProfile.CharacterName));
   if ((tab === 'dl' && !has) || (tab === 'fa' && !crew)) tab = 'eq';
-  $('tabs').innerHTML = TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)||Expect.support(D.armory)?'조력 피해':'피해 계산'):l}</button>` ).join('');
+  $('tabs').innerHTML = TABS.filter(([k]) => (!localMode||k==='dl'||k==='fa'||k==='sy'||k==='co') && (k !== 'dl' || has) && (k !== 'fa' || crew)).map(([k, l]) => `<button class="tab" role="tab" type="button" data-t="${k}" aria-selected="${k === tab}">${k==='dl'?(isSup(current)||Expect.support(D.armory)?'조력 피해':'피해 계산'):l}</button>` ).join('');
 }
 
 function tipInfo(e) {
@@ -3169,7 +3171,99 @@ const GearView=(()=>{
 })();
 
 
+// ===== 전투 동료: 12/23에 추가된 동료 효과를 '누구에게 적용되는지'로 나눠 보여 준다. 공식 API에는 동료 정보가 없어 정리한 표를 쓴다 =====
+const Co = (() => {
+  // 적용 대상: me 내 캐릭터 · pt 파티 전체 · en 적(나와 파티 피해가 오름) · co 동료 본인 · ex 동료 원정대
+  const WHO = { me: '나', pt: '파티', en: '적에게', co: '동료 본인', ex: '원정대' };
+  const w = k => `<i class="co-w ${k}">${WHO[k]}</i>`;
+  const FIGHT = [
+    ['에아달린', '전설', '성', '서포터', '베른', [['pt', '주는 피해 +12%, 공격 속도 +20%, 보호막·회복'], ['en', '치명타 저항 9% 감소'], ['pt', '각성기: 받는 피해 70% 감소']], ['me', '30초마다 구슬 1개, 먹으면 10초 동안 내 공격력 +30%']],
+    ['라하르트', '전설', '성', '딜러', '베른', [['en', '방어력 12% 감소, 받는 무력화 피해 +20%'], ['pt', '보호막']], ['en', '각성기에 맞으면 20초 동안 받는 피해 +12%']],
+    ['아델', '전설', '화', '딜러', '베른', [['pt', '각성기: 20초 동안 공격력 +15%']], ['co', '각성기 게이지를 29.73% 더 회복']],
+    ['니나브', '전설', '뇌', '딜러', '엘가시아', [['co', '동료 전투력이 가장 높은 딜러']], ['co', '각성기가 치명타로 맞으면 각성기 게이지 35% 회복']],
+    ['다르시', '전설', '토', '딜러', '로웬', [['en', '방어력 12% 감소'], ['co', '부위 파괴 3레벨, 보호막에 주는 피해 +20%']], ['pt', '각성기 뒤 40초 동안 토속성 피해 +8%']],
+    ['검은이빨', '전설', '암', '딜러', '바다', [['co', '적 생명력 50% 이하면 각성기 피해 +20%']], ['co', '공격력 +8%, 처치마다 0.2%씩 최대 10번']],
+    ['아자키엘', '영웅', '수', '서포터', '엘가시아', [['pt', '공격력 +7%, 공격 속도 +15%, 치명타 +8%, 받는 피해 40% 감소'], ['en', '각성기: 방어력 24% 감소']], ['pt', '공격력 +3%, 방어력 +3% (항상)']],
+    ['유즈', '영웅', '암', '딜러', '림레이크', [['en', '방어력 12% 감소']], ['pt', '각성기 뒤 10초 동안 주는 피해 +16%']],
+    ['아르노', '영웅', '암', '딜러', '로웬', [['en', '받는 피해 +6%']], ['co', '공격력 +12%']],
+    ['바스키아', '영웅', '화', '딜러', '로웬', [], ['co', '각성기를 뺀 모든 스킬 피해 +14%']],
+    ['티엔', '영웅', '뇌', '딜러', '엘가시아', [['en', '치명타로 맞을 때 받는 피해 +16%']], ['co', '치명타로 맞으면 기본 공격 피해의 28%만큼 번개 피해']]
+  ];
+  const LAND = [['베른', '추가 피해', '1.66 / 3.33 / 5%', '아델, 에아달린, 라하르트'], ['엘가시아', '치명타 적중률', '2.5 / 5 / 7.5%', '니나브, 티엔, 아자키엘'], ['로웬', '무력화 · 치명타 피해', '2.5 / 5 / 7.5% · 5 / 10 / 15%', '다르시, 바스키아, 아르노'], ['림레이크', '공격 속도 · 치명타 피해', '2.5% · 5%', '유즈'], ['바다', '공격력 · 방어력', '4% · 4% (바다 동료가 1명일 때만)', '검은이빨']];
+  const R = '희귀', U = '고급', N = '일반';
+  const EXP = [
+    ['강인한', '공격력 +100', [['갈기파도 항구 네리아', R], ['하템', U], ['욤', U], ['루드벡', N]]],
+    ['기세 좋은', '공격력 증폭 +1%', [['루테란 성 네리아', R], ['파파', U], ['나비', N]]],
+    ['매서운', '추가 피해 +1%', [['벨루마테', R], ['키르케', R], ['판다푸푸', N]]],
+    ['예리한', '치명타 적중률 +1%', [['위대한 성 네리아', R], ['기드온', U], ['페일린', N]]],
+    ['재빠른', '공격 속도 +1%', [['슈테른 네리아', R], ['코니', U], ['키에사', U], ['나루니', N], ['샐리', N]]],
+    ['부지런한', '탐사 생산량 +1%', [['레온하트 네리아', R], ['포포', U], ['참크리', N]]],
+    ['알뜰한', '연구 비용 -1%', [['로잘린 베디체', R], ['칸다리아 네리아', R], ['아나벨', U], ['사피아노', N], ['창조의 알', N]]],
+    ['능숙한', '연구 시간 -1%', [['유클리드', R], ['칼리나리 네리아', R], ['토토이끼', N]]]
+  ];
+  const E25 = { '갈기파도 항구 네리아': '공격력 +50', '유클리드': '공격력 +100', '로잘린 베디체': '공격력 +100', '키르케': '치명타 적중률 +1%', '욤': '연구 비용 감소', '판다푸푸': '공격력 +100', '샐리': '공격력 +50' };
+  const line = ([k, t]) => `<li>${w(k)}<span>${t}</span></li>`;
+  const names = a => a.map(n => `<span class="co-n">${n}</span>`).join('');
+  const syn = [['공격력 증가', [['아델', '각성기 15%'], ['아자키엘', '7%, 25레벨부터 +3%'], ['에아달린', '구슬 30%, 먹은 나만']]], ['피해 증가', [['에아달린', '12%'], ['유즈', '25레벨 16%'], ['라하르트', '25레벨 12%'], ['티엔', '치명타 16%'], ['아르노', '6%']]], ['방어력 감소', [['아자키엘', '각성기 24%'], ['라하르트', '12%'], ['다르시', '12%'], ['유즈', '12%']]], ['치명타', [['에아달린', '9%'], ['아자키엘', '8%']]], ['공격 속도', [['에아달린', '20%'], ['아자키엘', '15%']]], ['받는 피해 감소', [['에아달린', '각성기 70%'], ['아자키엘', '40%']]]];
+  function html() {
+    return `<div class="co">
+    <div class="ark-top"><div><p class="ark-kicker">카다룸 퀘스트 ‘길이 되는 빛’ 완료 후 개방</p><h2>전투 동료</h2></div></div>
+    <p class="hint">동료 40명은 원정대가 함께 써요. 효과마다 적용되는 대상이 달라서 아래처럼 나눴어요.</p>
+    <div class="co-sum">
+      <div class="me"><em>내 캐릭터</em><b>기본 공격력</b><span>얻기만 해도 오르고, 데려가지 않아도 적용돼요.</span></div>
+      <div class="pt"><em>함께 싸울 때</em><b>파티 버프 · 적 약화</b><span>파티에 넣은 동료 3명만. 서포터는 1명까지예요.</span></div>
+      <div class="co1"><em>동료 본인</em><b>태그 · 고유 효과</b><span>그 동료만 강해져요. 내 능력치는 그대로예요.</span></div>
+      <div class="ex"><em>동료 원정대</em><b>원정대 태그 · 무구</b><span>토벌·탐사·연구에서만. 레이드에는 안 붙어요.</span></div>
+    </div>
+
+    <h3>내 캐릭터에 바로 적용</h3>
+    <div class="co-box"><h4>기본 공격력 증가 ${w('me')}</h4>
+      <table class="co-t"><thead><tr><th>동료 레벨</th><th>1</th><th>50</th><th>100</th><th>150</th></tr></thead><tbody>
+      <tr><td>전설</td><td>+0.1%</td><td>+0.2%</td><td>+0.3%</td><td>+0.5%</td></tr><tr><td>영웅</td><td>+0.08%</td><td>+0.16%</td><td>미확인</td><td>미확인</td></tr></tbody></table>
+      <p class="co-p">40명을 모두 얻으면 레벨 1 기준으로 합계 <b>+2.46%</b>예요. 전설 6명 0.6%, 영웅 5명 0.4%, 희귀 이하 29명 1.46%예요.</p></div>
+    <div class="co-box"><h4>파티에 데려갔을 때 내 딜과 생존에 도움이 되는 효과 ${w('pt')}${w('en')}</h4>
+      <div class="co-syn">${syn.map(([t, l]) => `<div><b>${t}</b><span>${l.map(([n, v]) => `<span class="co-n">${n} <u>${v}</u></span>`).join('')}</span></div>`).join('')}</div>
+      <p class="co-p">내가 서포터면 서포터 동료의 공격 지원 효과가 빠지고, 대신 그 동료의 기본 피해가 올라요.</p></div>
+
+    <h3>처음 얻자마자 켜지는 효과</h3>
+    <div class="co-two">
+      <div class="co-box"><h4>전투 동료 11명 ${w('me')}${w('co')}</h4><p class="co-p">내 기본 공격력(전설 0.1%, 영웅 0.08%)과 지역 태그가 켜져요. 같은 지역 동료를 1 / 2 / 3명 넣을수록 커져요.</p>
+        <div class="co-land">${LAND.map(([t, k, v, n]) => `<div><b>#${t}</b><span>${k}<br><u>${v}</u></span><small>${n}</small></div>`).join('')}</div></div>
+      <div class="co-box"><h4>원정대 동료 29명 ${w('me')}${w('ex')}</h4><p class="co-p">내 기본 공격력이 조금 오르고, 원정대 태그 1개가 켜져요. 태그가 같으면 효과도 같아요.</p>
+        <div class="co-land tags">${EXP.map(([t, v]) => `<div><b>#${t}</b><span><u>${v}</u></span></div>`).join('')}</div></div>
+    </div>
+
+    <h3>레벨을 올리면 열리는 효과</h3>
+    <ol class="co-lv">
+      <li><b>25</b><div><strong>고유 효과</strong><span>동료마다 달라요. 아래 표에 적었어요.</span></div></li>
+      <li><b>50</b><div><strong>기본 공격력 2배</strong><span>전설 0.1 → 0.2%, 영웅 0.08 → 0.16% ${w('me')}</span></div></li>
+      <li><b>75</b><div><strong>두 번째 태그</strong><span>치명타 적중률 15%, 치명타 피해 30%, 추가 피해 10% 중 하나 ${w('co')}</span></div></li>
+      <li><b>125</b><div><strong>세 번째 태그, 타이틀 변환</strong><span>자기 속성 피해 10% ${w('co')} 태그와 고유 효과의 수치 등급을 다시 돌릴 수 있어요.</span></div></li>
+    </ol>
+
+    <h3>전투 동료별 효과</h3>
+    <div class="co-cards">${FIGHT.map(([n, g, e, role, tag, main, u]) => `<div class="co-card"><div class="co-h"><b>${n}</b><span class="g${g === '전설' ? 'l' : 'h'}">${g}</span><small>${e}속성 · ${role} · #${tag}</small></div>
+      ${main.length ? `<ul>${main.map(line).join('')}</ul>` : '<p class="co-p">아군 버프나 적 약화는 확인된 게 없어요.</p>'}
+      <div class="co-u"><em>25레벨</em><ul>${line(u)}</ul></div></div>`).join('')}</div>
+
+    <h3>동료 원정대에만 적용</h3>
+    <div class="co-box"><table class="co-t left"><thead><tr><th>태그 효과</th><th>동료 (25레벨 고유 효과)</th></tr></thead><tbody>${EXP.map(([t, v, l]) => `<tr><td><b>#${t}</b><br>${v}</td><td>${l.map(([n, g]) => `<span class="co-n">${n} <small>${g}</small>${E25[n] ? ` <u>${E25[n]}</u>` : ''}</span>`).join('')}</td></tr>`).join('')}</tbody></table></div>
+    <div class="co-box"><ul class="co-ex">
+      <li><b>보조 슬롯</b><span>토벌 보조 슬롯에 넣은 전투 동료의 배치 효과가 모든 동료에게 붙어요. 니나브는 치명타 피해 +0.5%(1레벨)에서 +75%(150레벨)까지 올라요.</span></li>
+      <li><b>무구 6종</b><span>끼우지 않고 가지고만 있어도 모든 동료의 능력치가 올라요.</span></li>
+      <li><b>아티팩트</b><span>시즌 아티팩트는 시즌이 끝나면 초기화되고, 영구 아티팩트는 남아요.</span></li>
+      <li><b>연구 · 탐사</b><span>넣은 동료의 전투력이 높을수록 연구 비용과 시간이 줄어요. 탐사는 지역마다 5명까지 넣어요.</span></li></ul></div>
+    <p class="hint">2026년 12월 30일 기준이에요. 공식 가이드와 인벤 정리글을 맞춰 봤고, 태그와 고유 효과 수치는 가장 낮은 ‘일반’ 등급이에요. 25레벨 효과가 안 적힌 원정대 동료는 아직 확인하지 못했어요. 공식 API에 동료 정보가 없어서 캐릭터별 보유 여부는 보여 줄 수 없어요.</p></div>`;
+  }
+  function open() {
+    $('res').hidden = true; $('hw').hidden = true; $('co').hidden = false; document.body.classList.add('compact');
+    if (!$('co').innerHTML) $('co').innerHTML = html();
+    $('co').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  return { html, open };
+})();
 const PANELS = {
+  co: () => Co.html(),
   eq: GearView,
   eng() {
     const E = D.armory.ArmoryEngraving || {};
@@ -3284,7 +3378,7 @@ $('home').addEventListener('click', e => {
   Ark.hide();
   current = ''; D = null; tab = 'eq';
   $('res').hidden = true;
-  $('hw').hidden = true;
+  $('hw').hidden = true; $('co').hidden = true;
   document.body.classList.remove('compact');
   $('q').value = '';
   status('');
@@ -3296,6 +3390,8 @@ $('home').addEventListener('click', e => {
 });
 $('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
 $('hwOpen').addEventListener('click', () => HW.open());
+$('toCo').addEventListener('click', e => { e.preventDefault(); Co.open(); });
+$('coOpen').addEventListener('click', () => Co.open());
 
 
 // ===== 숙제: 바로가기 원정대의 주간 레이드 체크와 골드 합계. 기록은 중계 서버에 저장하고, 고치기는 본캐 비밀번호로 =====
@@ -3477,7 +3573,7 @@ const HW = (() => {
       (S.loaded ? overview() + (S.owner ? '<div class="hw-detail">' + detail(S.owner) + '</div>' : '') : '<p class="mute">불러오는 중…</p>') + '</section>';
   }
   function open(owner) {
-    $('res').hidden = true; $('hw').hidden = false; document.body.classList.add('compact');
+    $('res').hidden = true; $('co').hidden = true; $('hw').hidden = false; document.body.classList.add('compact');
     if (owner) S.owner = owner;
     if (!S.loaded) load(); else render();
     if (S.owner) roster(S.owner);
@@ -3521,6 +3617,7 @@ faBind();
 labBind();
 HW.bind();
 if (location.hash === '#hw') setTimeout(() => HW.open(), 0);
+if (location.hash === '#co') setTimeout(() => Co.open(), 0);
 if(localMode){
   document.body.classList.add('local');
   document.querySelector('.crewhead').innerHTML='<b>loa lookup　/　전투 계산기</b><span>저장된 6인 세팅</span>';
@@ -3741,7 +3838,7 @@ body:not(.compact):not(.local){
   min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:center;
   padding:32px 0;
 }
-body:not(.compact):not(.local) :is(.strip,.nav,.lede,.crewhead,#recent,#hwOpen,footer){display:none}
+body:not(.compact):not(.local) :is(.strip,.nav,.lede,.crewhead,#recent,.hwopen,footer){display:none}
 body:not(.compact):not(.local) .hero{padding:0;transition:none}
 body:not(.compact):not(.local) .hmeta{margin-bottom:12px}
 body:not(.compact):not(.local) .mark{font-size:min(13.4vw,92px);margin-bottom:18px}
@@ -4054,6 +4151,39 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .gear-controls input{background:#a3a29d}.gear-controls input:checked{background:var(--ver)}
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
+/* 전투 동료 */
+#co{padding:48px 24px 80px;scroll-margin-top:60px}
+.co h3{font-size:24px;font-weight:540;letter-spacing:-.045em;margin:44px 0 12px}
+.co h4{margin:0 0 10px;font-size:15px;font-weight:600;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.co u{text-decoration:none;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.co-p{margin:10px 0 0;font-size:14px;color:var(--slate);line-height:1.6}.co-p b{color:var(--ink)}
+.co-w{font-style:normal;font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;white-space:nowrap;line-height:1.5;background:#d9d8d3;color:#3c3b38}
+.co-w.me{background:var(--ver);color:#1c1c1b}.co-w.pt{background:var(--mark);color:#2b1a02}.co-w.en{background:#f6ddb8;color:#5c3600}.co-w.ex{background:#cfdcea;color:#1d4c7c}
+.co-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.co-sum div{background:var(--plate);border-radius:var(--r);padding:16px 18px;border-top:4px solid #a3a29d}
+.co-sum .me{background:var(--dark);color:var(--on);border-color:var(--ver)}.co-sum .pt{border-color:var(--mark)}.co-sum .ex{border-color:#6f9cc7}
+.co-sum em{font-style:normal;font-size:13px;color:var(--slate)}.co-sum .me :is(em,span){color:#b4b3ae}
+.co-sum b{display:block;font-size:20px;font-weight:540;letter-spacing:-.04em;margin:4px 0 6px}.co-sum span{font-size:13px;color:var(--slate);line-height:1.5}
+.co-box{background:var(--glass);border-radius:var(--r);padding:18px 20px}.co-box+.co-box{margin-top:8px}
+.co-t{width:100%;border-collapse:collapse;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+.co-t th{font-weight:500;font-size:13px;color:var(--slate);padding:6px 8px}.co-t td{padding:10px 8px;border-top:1px solid var(--hair)}.co-t :is(th,td):first-child{text-align:left;padding-left:0}
+.co-t.left{text-align:left}.co-t.left td:first-child{width:190px;color:var(--slate);line-height:1.5}.co-t.left td{vertical-align:top}.co-t.left b{color:var(--ink)}
+.co-n{display:inline-block;background:var(--plate);border-radius:6px;padding:4px 9px;margin:0 5px 5px 0;font-size:13px;line-height:1.45}.co-n u{color:var(--arc)}.co-n small{color:var(--slate);font-size:12px}
+.co-syn>div{display:grid;grid-template-columns:130px 1fr;gap:10px;padding:10px 0 5px;border-top:1px solid var(--hair);font-size:14px}
+.co-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.co-two .co-box+.co-box{margin:0}
+.co-land{margin-top:12px}.co-land div{display:grid;grid-template-columns:92px 1fr;gap:2px 10px;padding:9px 0;border-top:1px solid var(--hair);font-size:14px;line-height:1.5}.co-land small{grid-column:2;font-size:12px;color:var(--slate)}
+.co-lv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.co-lv li{background:var(--glass);border-radius:var(--r);padding:16px 18px}.co-lv>li>b{font-size:32px;font-weight:500;letter-spacing:-.05em;line-height:1.1}.co-lv strong{display:block;font-size:15px;font-weight:600;margin:6px 0 4px}.co-lv span{font-size:13px;color:var(--slate);line-height:1.6}
+.co-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:8px}
+.co-card{background:var(--glass);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.co-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.co-h b{font-size:19px;font-weight:600;letter-spacing:-.04em}.co-h small{font-size:13px;color:var(--slate);margin-left:auto}
+.co-h span{font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px}.co-h .gl{background:#f5d9a8;color:#6b3d00}.co-h .gh{background:#e0d3e9;color:#652b8f}
+.co-card ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14px;line-height:1.5}.co-card li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start}.co-card .co-p{margin:0}
+.co-u{margin-top:auto;border-top:1px solid var(--hair);padding-top:10px}.co-u em{display:block;font-style:normal;font-size:12px;color:var(--slate);margin-bottom:5px}
+.co-ex{list-style:none;margin:0;padding:0;font-size:14px}.co-ex li{display:grid;grid-template-columns:110px 1fr;gap:10px;padding:10px 0;line-height:1.6}.co-ex li+li{border-top:1px solid var(--hair)}.co-ex span{color:var(--slate)}
+@media(max-width:860px){.co-sum,.co-lv{grid-template-columns:1fr 1fr}.co-two{grid-template-columns:1fr}}
+@media(max-width:560px){#co{padding:32px 16px 64px}.co-sum div,.co-lv li{padding:14px}.co-sum b{font-size:17px}.co-box{padding:16px 14px}.co-syn>div{grid-template-columns:1fr;gap:6px}.co-t.left :is(thead){display:none}.co-t.left :is(tr,td){display:block}.co-t.left td:first-child{width:auto;padding:12px 0 4px}.co-t.left td+td{border:0;padding:0 0 8px}.co-ex li{grid-template-columns:1fr;gap:2px}.co-h small{margin-left:0;width:100%}}
+
 /* 숙제: 난이도 칸마다 입장 전투력, 골드는 유통(주황)과 귀속(회색)으로 나눔 */
 .hw-band{grid-template-columns:repeat(4,1fr)}
 .hw-two{display:inline-flex;gap:4px 16px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums;color:var(--slate)}

@@ -1341,7 +1341,8 @@ const Combat = (() => {
       const base=fitted?Math.max(0,s.linearK*v.atk+s.linearB):s.ref/s.count*v.atk/z.atk;
       const single=base*scale, damage=single*s.casts*s.hit/100;
       const cd=s.cd==null?null:s.cd*(1-v.cdr/100)*(1-s.haste/100);
-      return {...s,mods:mods1,single,damage,eff:base/v.atk,cdNow:cd,fitted};
+      const ph=b.fight?.phaseGap&&/^포격 : (곡사포|집중포화|에너지 포)$/.test(s.name)?b.fight.phaseGap/Math.max(1,Math.round(s.casts/b.fight.phases)):null;
+      return {...s,mods:mods1,single,damage,eff:base/v.atk,cdNow:cd,cdReal:ph,fitted};
     });
     const total=sum(out.map(s=>s.damage)), orig=sum(rows.map(s=>s.ref));
     for(const s of out)s.share=total>0?s.damage/total*100:0;
@@ -1543,15 +1544,26 @@ const GEN=/(?:주는|입히는) (?:총 )?피해(?:량)?(?:가|이) (?:최대 )?(
 // 직업별 스킬 설정. w: 툴팁 숫자별 타수, x: 특수 트라이포드, g: 스킬 묶음, last: 마지막 타격만 강해지는 트라이포드
 const SHOT='샷건',RIFLE='라이플',HAND='핸드건';
 const pick=(o,names,g)=>names.split(',').forEach(n=>{o[n]={...(o[n]||{}),g}});
+// 포격 모드에서만 쓰는 스킬(mode: 기본 쿨타임). 모드에 들어가면 쿨타임이 초기화돼서 쿨타임이 아니라 모드 주기가 DPS를 정한다.
+// 위잉 벨가르딘 1관문 타임라인으로 확인: 이 규칙으로 계산한 쿨타임 비율이 게임 표시값과 0~1.6%p 차이
+const PHASE={gap:21.9,len:9.8};
+function modeUse(c,name,base,haste){
+ const f=DEAL.chars[c.a.ArmoryProfile?.CharacterName]?.fight,gap=f?.phaseGap||PHASE.gap,len=f?.phaseLen||PHASE.len;
+ const cool=base*(1-haste/100)*(1-c.cdr/100);
+ // 포화 전차 14P: 곡사포를 쓰면 집중포화 쿨타임이 줄어 같은 모드에서 한 번 더 쓴다
+ const cut=/집중포화/.test(name)?get(c.gridTxt.join(' '),/곡사포를 사용 시 포격 ?: 집중포화의 재사용 대기시간을 ([\d.]+) ?초 감소/):0;
+ const uses=1+(Math.max(0,cool-cut)<=len-4?1:0),every=gap/uses;
+ return {base,cool,cut,uses,gap,len,every,rate:100*cool/every,measured:!!f?.phaseGap};
+}
 const S={
 브레이커:{'수라결 기본 공격':{w:[1,1,1,28,1],style:'수라의 길'},'척결':{burn:5},'권왕의 진격':{w:[3,1]},'비뢰격':{w:[2,1]},'백렬권':{w:[1,6,1,1]},'천기심권':{w:[1,4],king:1},'파천섬광':{king:1},'성운멸쇄권':{w:[0,1],king:1},'천왕지무':{w:[1,4,1]},
  '권왕십이식 : 낙화':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕파천무',per:4,crit:15},
  '권왕십이식 : 풍랑':{from:'성운멸쇄권',w:[0,1],king:1,g:'충격',gem:'권왕십이식',style:'권왕십이식 : 풍랑',per:4,crit:15}},
 건슬링어:{'포커스 샷':{w:[2,1],last:1},'타겟 다운':{w:[0,1]},'민첩한 사격':{w:[2]},'절멸의 탄환':{w:[1,1,1],last:1},'불스 아이':{m:1.3},'로즈 블로섬':{hide:1},'최후의 만찬':{w:[1,0]}},
 블래스터:{'포격 : 스틸 레인':{w:[10],g:'포격'},'미사일 런처':{w:[4]},'헤비 터렛':{w:[1,1]},'포탑 소환':{w:[25]},'네이팜탄':{w:[1,5]},
- '포격 : 집중포화':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
- '포격 : 에너지 포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화'},
- '포격 : 곡사포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'일반',style:'포격 강화'}},
+ '포격 : 집중포화':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화',mode:30},
+ '포격 : 에너지 포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'홀딩',style:'포격 강화',mode:40},
+ '포격 : 곡사포':{from:'포격 : 스틸 레인',w:[10],g:'포격',gem:'포격 스킬',type:'일반',style:'포격 강화',mode:16}},
 워로드:{'전장의 방패':{noCd:1},'방패 돌진':{w:[4]},'풀배럴 캐넌':{w:[0,1]}},
 호크아이:{'데들리 애로우':{noCd:1},'차징 샷':{w:[0,0,1]},'가이던스 애로우':{w:[4]},'스나이프':{w:[1,0]},'락온':{w:[3]},'스파이럴 애로우':{w:[1,15]},'펜리르의 전령':{w:[1,0]}}
 };
@@ -1729,7 +1741,9 @@ function skill(c,x,name,cf){
   cool*=(1-get(gt,/재사용 대기시간 ([\d.]+)%/)/100)*(1-c.cdr/100);
   for(const t of c.gridTxt)if(t.includes(name+'의 재사용 대기시간이'))cool-=get(t.split(name+'의 재사용')[1],/대기시간이 ([\d.]+) ?초 감소/);
  }
- return {name,hit,head,back,cd,dps:cool>.5?hit/cool:null,cool,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
+ const mode=cf.mode?modeUse(c,name,cf.mode,get(gt,/재사용 대기시간 ([\d.]+)%/)):null;
+ if(mode)cool=mode.every;
+ return {name,hit,head,back,cd,dps:cool>.5?hit/cool:null,cool,mode,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
 }
 function dealer(a){
  const c=read(a),out=[];
@@ -1781,7 +1795,7 @@ function support(a){
  const burst=steady*(1+(id+two)/100);
  return {cf,own,atk,brand,always,sd,sp,sup,ga,hu,steady:(steady-1)*own,burst:id?(burst-1)*own:null,id,two,allyAtk,allyDmg,brandP,base,src};
 }
-return {dealer,support,S,FIT};
+return {dealer,support,S,FIT,PHASE};
 })();
 
 // 역산에 쓴 표시값(기준값). 화면에는 Expect로 다시 계산한 값을 보여 준다. 구간은 평균 대비 양 끝의 근삿값(%).
@@ -1831,10 +1845,10 @@ AT02 유탄|8|5387만|933만|79|157
 대구경 폭발 탄환|45|49.3억|1708만|75|151`),
 '위잉철컥끼얏호우':dealer('포격 강화',20909.84,5992,1,'bs',`
 포격 : 스틸 레인|29|252억|4.07억|95|107
-포격 : 집중포화|18|131억|—|93|113
-포격 : 에너지 포|8|52.1억|—|94|111
+포격 : 집중포화|18|131억|12.0억|93|113
+포격 : 에너지 포|8|52.1억|2.38억|94|111
 미사일 런처|30|39.4억|6360만|64|134
-포격 : 곡사포|15|27.6억|—|80|101
+포격 : 곡사포|15|27.6억|1.26억|80|101
 중력 폭발|20|19.9억|1.03억|81|149
 미사일 폭격|22|19.3억|1.34억|81|101
 공중 폭격|6|17.6억|1.22억|52|134
@@ -1933,7 +1947,16 @@ function formula(p,s){
   <p>1회 기대 피해 = 툴팁 피해 × 스킬 배율 × 공통 배율 × 치명 기대값 × 보정</p>
   <h4>${esc(s.name)}</h4><div class="lb-fx">${line(s.proxy?'기준 피해(같은 직업 스킬 툴팁으로 환산)':'툴팁 피해(타수 합)',Math.round(s.base*(s.proxy?s.fit:1)).toLocaleString('ko-KR'))}${s.parts.map(([k,v])=>line(k,x3(v))).join('')}${line('치명 기대값(적중률 '+fixed(s.crit,1)+'%)',x3(s.critF))}${line('보정',x3(s.K*(s.proxy?1:s.fit)))}</div>
   <h4>공통 배율 ${x3(p.ctx.G)}</h4><div class="lb-fx">${p.ctx.parts.map(([k,v])=>line(k,x3(v))).join('')}</div>
-  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ 재사용 대기시간${s.cool>.5?'('+fixed(s.cool,1)+'초)':''}이에요.</p></details>`;
+  <p>툴팁 피해에 공격력과 스킬 위력이 이미 들어 있어요. DPS는 기대 피해 ÷ ${s.mode?'실효 쿨타임':'재사용 대기시간'}${s.cool>.5?'('+fixed(s.cool,1)+'초)':''}이에요.</p></details>`;
+}
+function phase(p){
+ const l=p.skills.filter(s=>s.mode);if(!l.length)return '';
+ const m=l[0].mode;
+ return `<section class="lb-phase"><h4>포격 모드 쿨타임 유효율</h4>
+  <p>${m.measured?'벨가르딘 1관문 실측 기준으로':'위잉의 실측값을 빌려 와서'} 평균 ${fixed(m.gap,1)}초마다 ${fixed(m.len,1)}초 동안 켜요. 켜져 있는 시간은 ${fixed(100*m.len/m.gap,0)}%예요.</p>
+  <table><thead><tr><th>스킬</th><th>쿨타임</th><th>모드당</th><th>실효 쿨</th><th>유효율</th></tr></thead><tbody>
+  ${l.map(s=>`<tr><td>${esc(s.name.replace('포격 : ',''))}</td><td>${fixed(s.mode.cool,1)}초</td><td>${s.mode.uses}회</td><td>${fixed(s.mode.every,1)}초</td><td><b>${fixed(s.mode.rate,0)}%</b></td></tr>`).join('')}</tbody></table>
+  <p>100%는 쿨타임이 돌 때마다 바로 쓴 것과 같아요. 모드에 들어갈 때마다 쿨타임이 초기화돼서 100%를 넘을 수 있어요.${l.some(s=>s.mode.cut&&s.mode.uses>1)?' 집중포화는 포화 전차 코어 덕분에 곡사포를 쓴 뒤 한 번 더 써요.':''}</p></section>`;
 }
 function supFormula(s){
  return `<details class="lb-formula"><summary>계산식 보기</summary><div class="lb-fx">
@@ -1969,14 +1992,15 @@ function render(){
    <div class="lb-title">${pic(who)}${esc(who.name)}</div>
    <div class="lb-value">${man(who.hit)} <small>기대 피해</small></div>
    <div class="lb-pair"><span>스킬 DPS</span><b>${who.dps?man(who.dps):'—'}</b></div>
+   ${who.mode?`<div class="lb-pair"><span>실효 쿨타임</span><b>${fixed(who.mode.every,1)}초</b></div><div class="lb-pair"><span>쿨타임 유효율</span><b>${fixed(who.mode.rate,0)}%</b></div>`:''}
    ${!p.saved&&!p.known?'<div class="lb-diff">이 직업·빌드는 역산 자료가 없어요. 직업 전용 효과가 빠져 실제보다 낮을 수 있으니 스킬끼리 비교할 때만 참고하세요.</div>':''}
    ${DEAL.chars[current]?'<button type="button" class="lb-jump" data-learn-jump>학습된 전투 보기 ↓</button>':''}
   </div>
   <div class="lb-chart">
    <div class="lb-tools"><div class="lb-mode">${switcher}</div>${range?'<span><i></i> 평균　<b></b> 95% 예측구간</span>':''}</div>
    ${cpRow}${bar}
-   <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''} —는 재사용 대기시간으로 DPS를 낼 수 없는 스킬이에요.</p>
-   ${formula(p,who)}
+   <p class="lb-note">${p.saved?'저장된 기준값이에요.':'조회한 장비·보석·각인·특성·아크그리드로 지금 계산한 값이에요. 파티 버프는 넣지 않았어요.'} 스킬을 누르면 상세 수치가 바뀌어요.${range?' 예측구간은 근삿값이에요.':''}${p.skills.some(x=>!x.dps)?' —는 재사용 대기시간으로 DPS를 낼 수 없는 스킬이에요.':''}</p>
+   ${phase(p)}${formula(p,who)}
   </div>
  </div>`;
 }
@@ -2254,7 +2278,7 @@ function refreshLab(){
       $('xs'+i).textContent=damage(s.single);
       $('xd'+i).textContent=damage(s.damage);
       $('xp'+i).innerHTML=percent(s.share)+'<span class="meter"><i style="width:'+s.share/peak*100+'%"></i></span>';
-      $('skill'+i).textContent=s.group+'　·　1회 '+damage(s.single)+(s.cdNow==null?'':'　·　계산 쿨 '+fixed(s.cdNow)+'초')+(s.fitted?'　·　직접 보정':'');
+      $('skill'+i).textContent=s.group+'　·　1회 '+damage(s.single)+(s.cdNow==null?'':'　·　계산 쿨 '+fixed(s.cdNow)+'초'+(s.cdReal?'　·　실효 쿨 '+fixed(s.cdReal)+'초　·　유효율 '+fixed(100*s.cdNow/s.cdReal)+'%':''))+(s.fitted?'　·　직접 보정':'');
       $('factors'+i).textContent='기준 1회 '+damage(s.ref/s.count)+'　'+Object.entries(s.mods).map(([k,x])=>({spec:'특화',crit:'치명',eng:'각인',condition:'조건',gem:'보석',grid:'아크그리드',other:'공통·보정'}[k]+' ×'+fixed(x,3))).join('　');
     });
     if($('timing'))$('timing').innerHTML=brief(b.fight?'실전 타임라인에서 가장 흔한 한 바퀴입니다. 피해는 그 전투의 1회 평균이에요.':'저장된 순서와 시각입니다. 횟수 변경은 위의 합계에만 반영하고 아래에는 기존 횟수를 유지합니다. 화상은 별도 합산합니다.')+'<ol class="timeline">'+a.rotation.map(x=>{
@@ -4211,6 +4235,10 @@ dialog{background:var(--frost);box-shadow:0 30px 80px rgba(20,20,18,.28)}dialog:
 .gear-controls input{background:#a3a29d}.gear-controls input:checked{background:var(--ver)}
 .learn-ref,.learn-item{border-top-color:var(--hair)}
 .ark-tag:not(.neutral){background:#d3e3d9;color:#1b5a43}
+/* 포격 모드 유효율 */
+.lb-phase{margin-top:18px;border-top:1px solid var(--hair);padding-top:16px;word-break:keep-all}.lb-phase h4{margin:0 0 6px;font-size:16px;font-weight:600;letter-spacing:-.03em}.lb-phase p{margin:0!important;padding:0!important;font-size:13px;color:var(--slate);line-height:1.6}
+.lb-phase table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}.lb-phase th{font-weight:500;font-size:13px;color:var(--slate);padding:6px 0 6px 6px}.lb-phase td{padding:9px 0 9px 6px;border-top:1px solid var(--hair)}.lb-phase :is(th,td):first-child{text-align:left;padding-left:0}.lb-phase td b{color:var(--arc)}
+
 /* 전투 동료 */
 #co{padding:48px 24px 80px;scroll-margin-top:60px}
 .co{word-break:keep-all;overflow-wrap:break-word;text-wrap:pretty;line-height:1.6;font-size:15px}

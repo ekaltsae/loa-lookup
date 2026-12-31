@@ -81,7 +81,7 @@ a{color:inherit}
   <div class="wrap navin">
     <div class="navl">
       <a class="logo" href="./" id="home" aria-label="LOA LOOKUP 메인 검색으로 돌아가기"><span class="wm" aria-hidden="true">LOA LOOKUP</span></a>
-      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li><li><a href="#co" id="toCo">동료</a></li></ul>
+      <ul class="links"><li><a href="#top">검색</a></li><li><a href="#crewSec">바로가기</a></li><li><a href="#tabs" id="toDeal">딜 분석</a></li><li><a href="#hw" id="toHw">숙제</a></li><li><a href="#co" id="toCo">동료</a></li><li><a href="#sea" id="toSea">황금어장</a></li></ul>
     </div>
   </div>
 </header>
@@ -159,10 +159,12 @@ body.compact .lede{display:none}
     <div class="chips" id="recent"></div>
     <button type="button" class="ghost hwopen" id="hwOpen">이번 주 숙제 · 7명 골드 보기 →</button>
     <button type="button" class="ghost hwopen" id="coOpen">전투 동료 효과 보기 →</button>
+    <button type="button" class="ghost hwopen" id="seaOpen">황금어장 지도 보기 →</button>
   </div>
 </section>
 <main class="wrap" id="hw" hidden></main>
 <main class="wrap" id="co" hidden></main>
+<main class="wrap" id="sea" hidden></main>
 
 <style>
 .profile{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:stretch;padding:56px 0 0}
@@ -913,7 +915,7 @@ function paint(name, d, quiet) {
   const first = !document.body.classList.contains('compact');
   D = d; current = name; status('');
   document.body.classList.add('compact');
-  $('hw').hidden = true; $('co').hidden = true;
+  $('hw').hidden = true; $('co').hidden = true; $('sea').hidden = true;
   $('res').hidden = false;
   const P = d.armory.ArmoryProfile || {};
   $('pMeta').innerHTML = esc([P.ServerName, P.CharacterClassName, P.CharacterLevel != null ? 'Lv.' + P.CharacterLevel : ''].filter(Boolean).join(' · ')) + '<span id="pFresh" aria-live="polite"></span>';
@@ -3794,11 +3796,197 @@ const Co = (() => {
   });
   function role(sup) { st.role = sup ? 'sup' : 'deal'; }
   function open() {
-    $('res').hidden = true; $('hw').hidden = true; $('co').hidden = false; document.body.classList.add('compact');
+    $('res').hidden = true; $('hw').hidden = true; $('sea').hidden = true; $('co').hidden = false; document.body.classList.add('compact');
     $('co').innerHTML = html(); Fx.enter($('co'), { y: 16, ms: 260 });
     $('co').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   return { html, open, role };
+})();
+// ===== 황금어장 지도: 위험 해역마다 황금어장이 열리는 자리. 유저가 확인한 자리를 모아 직접 그린 지도다 =====
+const Sea = (() => {
+  // 좌표는 항해 지도를 가로 1251 × 세로 526으로 옮긴 값. 해안선은 알아볼 수 있을 만큼만 단순하게 그렸다
+  const W = 1251, H = 526, OY = 49;
+  const TYPE = { cold: ['한파', '#7fc6d6'], dead: ['망자', '#a9aca7'], sand: ['모래폭풍', '#d8b25e'], storm: ['폭풍우', '#7197ee'], siren: ['세이렌', '#c18fe2'] };
+  const SEA = { pro: ['프로키온의 바다', [118, 78, 392, 540]], gie: ['기에나의 바다', [385, 78, 826, 545]], ald: ['알데바란의 바다', [812, 70, 1196, 548]] };
+  // [바다, 종류, 레벨(0은 미확인), 이름, 해역 중심 x y 반지름 x y 기울기, 황금어장 자리, 확인]
+  const Z = [
+    ['pro', 'cold', 4, '페이튼 안쪽 만', [168, 137, 33, 21], [151, 126, 147, 136, 171, 131, 166, 145]],
+    ['pro', 'cold', 0, '페이튼 북쪽 만', [213, 108, 50, 22], [219, 93, 242, 99, 212, 118]],
+    ['pro', 'cold', 0, '페이튼 동쪽', [236, 147, 54, 20], [223, 146, 256, 136]],
+    ['pro', 'cold', 0, '로웬 서쪽', [310, 144, 30, 22], [305, 147]],
+    ['pro', 'dead', 0, '페이튼 남동쪽', [184, 222, 26, 36], [181, 218]],
+    ['pro', 'dead', 4, '페이튼과 베른 사이', [257, 209, 29, 27], [257, 197, 250, 209, 270, 206, 264, 225]],
+    ['pro', 'dead', 0, '로헨델 북동쪽', [237, 288, 32, 27], [224, 281, 253, 285]],
+    ['pro', 'dead', 0, '로헨델과 베른 사이', [297, 301, 28, 25], [301, 289, 286, 303, 308, 311]],
+    ['pro', 'sand', 0, '페이튼 남동쪽 먼바다', [227, 239, 27, 19], [224, 231, 236, 239, 223, 246]],
+    ['pro', 'sand', 0, '욘 동쪽 해안', [135, 430, 17, 23], [134, 431]],
+    ['pro', 'sand', 0, '로헨델 남쪽', [171, 410, 21, 35, -10], [170, 398, 178, 424]],
+    ['pro', 'sand', 4, '파푸니카 서쪽', [183, 465, 31, 11, -20], [203, 456, 191, 459, 176, 471, 161, 473]],
+    ['pro', 'storm', 0, '로웬과 베른 사이', [346, 210, 31, 45], [347, 204]],
+    ['pro', 'storm', 0, '아르테미스 북쪽', [358, 389, 33, 46], [369, 363, 353, 384]],
+    ['pro', 'storm', 0, '파푸니카 동쪽', [264, 457, 27, 31], [258, 440, 276, 450, 246, 474]],
+    ['pro', 'storm', 4, '파푸니카 동쪽 먼바다', [292, 479, 27, 24], [298, 464, 284, 475, 306, 479, 289, 490]],
+    ['pro', 'siren', 0, '파푸니카 북쪽', [217, 412, 14, 18], [223, 410, 214, 419, 226, 425]],
+    ['pro', 'siren', 0, '파푸니카 북동쪽', [261, 405, 27, 20], [260, 408]],
+    ['pro', 'siren', 4, '볼다이크 북쪽', [167, 502, 18, 18], [165, 496, 159, 504, 169, 505, 175, 513]],
+    ['pro', 'siren', 0, '볼다이크 북동쪽', [215, 521, 23, 14, 30], [210, 516, 221, 527]],
+    ['gie', 'cold', 0, '슈샤이어 북서쪽 만', [407, 101, 14, 13], [408, 107]],
+    ['gie', 'cold', 4, '슈샤이어 북동쪽', [572, 101, 60, 15], [530, 98, 551, 103, 585, 107, 619, 99]],
+    ['gie', 'cold', 0, '슈샤이어 남쪽', [507, 152, 86, 28, -13], [522, 142, 488, 165, 518, 170, 460, 143, 458, 155]],
+    ['gie', 'dead', 4, '슈샤이어 동쪽 끝', [648, 134, 34, 21], [653, 121, 629, 132, 651, 133, 662, 135]],
+    ['gie', 'dead', 0, '베른 북쪽', [446, 247, 42, 14], [452, 246]],
+    ['gie', 'dead', 0, '루테란 동남쪽', [528, 501, 26, 14], [517, 502, 537, 504]],
+    ['gie', 'dead', 0, '루테란 남쪽', [532, 530, 33, 12], [511, 534, 532, 529, 553, 535]],
+    ['gie', 'sand', 0, '아르데타인 남서쪽', [604, 244, 35, 21], [589, 250]],
+    ['gie', 'sand', 4, '아르데타인과 쿠르잔 사이', [671, 212, 30, 44], [677, 178, 688, 215, 649, 239, 661, 240]],
+    ['gie', 'sand', 0, '애니츠 동쪽 만', [727, 327, 15, 20], [723, 319, 730, 327, 730, 336]],
+    ['gie', 'sand', 0, '유디아 북쪽', [434, 419, 38, 15], [428, 424, 456, 421]],
+    ['gie', 'storm', 4, '아르데타인 북쪽', [638, 186, 28, 23], [635, 178, 647, 187, 632, 200, 643, 204]],
+    ['gie', 'storm', 0, '애니츠 북쪽', [677, 283, 30, 11], [676, 282]],
+    ['gie', 'storm', 0, '토토이크 동쪽', [616, 416, 27, 41], [614, 398, 616, 421]],
+    ['gie', 'storm', 0, '림레이크 서쪽', [597, 503, 29, 25], [611, 503, 587, 519, 604, 520]],
+    ['gie', 'siren', 0, '베른과 슈샤이어 사이', [448, 197, 32, 20], [450, 198]],
+    ['gie', 'siren', 4, '베른 남쪽', [444, 318, 38, 15], [419, 322, 434, 323, 449, 310, 470, 314]],
+    ['gie', 'siren', 0, '베른 남동쪽', [490, 329, 32, 20], [505, 328, 479, 337]],
+    ['gie', 'siren', 0, '애니츠 동남쪽', [794, 353, 23, 10], [788, 351, 802, 353, 809, 353]],
+    ['ald', 'cold', 3, '범람의 바다 서쪽', [870, 105, 20, 21], [882, 96, 866, 106, 881, 113], 1],
+    ['ald', 'cold', 4, '범람의 바다', [922, 99, 29, 23], [914, 88, 933, 93, 919, 108, 938, 107], 1],
+    ['ald', 'cold', 0, '범람의 바다 동쪽', [971, 98, 17, 22], [965, 85, 967, 110]],
+    ['ald', 'cold', 0, '카일라스 대양 북쪽', [1093, 182, 31, 13], [1095, 178]],
+    ['ald', 'dead', 0, '세이크리아 북서쪽', [917, 218, 32, 19], [918, 215]],
+    ['ald', 'dead', 0, '세이크리아 북쪽 해안', [1024, 230, 33, 12, -8], [1014, 230, 1037, 226]],
+    ['ald', 'dead', 0, '노크스미어 북동쪽', [1147, 407, 10, 31, 14], [1152, 397, 1145, 405, 1139, 424]],
+    ['ald', 'dead', 4, '노크스미어 남쪽', [1080, 522, 18, 15], [1071, 520, 1090, 514, 1082, 523, 1077, 530], 1],
+    ['ald', 'sand', 1, '거인의 정원 동쪽', [905, 169, 20, 16], [901, 164], 1],
+    ['ald', 'sand', 0, '트리톤드라 해 북쪽', [861, 425, 39, 16], [838, 432, 890, 417]],
+    ['ald', 'sand', 3, '트리톤드라 해 서쪽', [838, 469, 17, 23], [832, 466, 846, 468, 843, 485], 1],
+    ['ald', 'sand', 4, '꺼진 불의 바다 서쪽', [832, 519, 12, 22], [834, 507, 828, 517, 833, 524, 828, 532]],
+    ['ald', 'storm', 4, '아그리스 해', [959, 150, 20, 14], [963, 144, 951, 149, 965, 153, 957, 157]],
+    ['ald', 'storm', 3, '아그리스 해 동쪽', [995, 147, 13, 14], [996, 141, 989, 149, 998, 151], 1],
+    ['ald', 'storm', 2, '포르키나 해', [1161, 205, 16, 32, 8], [1168, 192, 1161, 218], 1],
+    ['ald', 'storm', 0, '트리톤드라 해', [881, 373, 18, 18], [882, 374]],
+    ['ald', 'siren', 0, '세이크리아 북해', [980, 197, 20, 13], [980, 197]],
+    ['ald', 'siren', 0, '세이크리아 동쪽', [1108, 304, 18, 13], [1103, 304, 1111, 308, 1118, 306]],
+    ['ald', 'siren', 4, '노크스미어 북해', [1120, 404, 14, 20], [1117, 400, 1125, 395, 1125, 411, 1120, 417], 1],
+    ['ald', 'siren', 0, '세이크리아 남해', [991, 364, 20, 11], [985, 366, 997, 369]]
+  ].map(([sea, t, lv, name, c, p, ok], i) => ({ i, sea, t, lv, name, ok, c: [c[0], c[1] - OY, c[2], c[3], c[4] || 0], p: p.reduce((a, v, k) => k % 2 ? (a[a.length - 1].push(v - OY), a) : (a.push([v]), a), []) }));
+  // 해안선 꼭짓점
+  const LAND = [
+    [-20, 20, 284, 20, 289, 78, 283, 104, 266, 104, 252, 91, 236, 84, 215, 86, 195, 88, 178, 97, 165, 107, 158, 118, 144, 119, 135, 134, 148, 148, 166, 157, 182, 148, 197, 142, 200, 128, 211, 131, 209, 147, 196, 158, 181, 166, 190, 178, 182, 187, 164, 190, 157, 215, 164, 240, 156, 252, 138, 244, 128, 236, 105, 215, 98, 200, 75, 208, 50, 190, 22, 170, 24, 140, 34, 110, 50, 92, 45, 74, 20, 68, -20, 84],
+    [310, 20, 522, 20, 521, 70, 514, 92, 509, 112, 511, 124, 499, 139, 486, 151, 475, 160, 468, 157, 467, 145, 464, 134, 455, 133, 451, 145, 447, 156, 437, 148, 428, 132, 420, 116, 421, 96, 411, 86, 396, 91, 394, 112, 401, 133, 395, 150, 378, 155, 369, 166, 358, 157, 350, 140, 344, 124, 338, 110, 328, 119, 318, 105, 307, 100, 317, 80],
+    [610, 20, 886, 20, 888, 72, 870, 88, 851, 104, 844, 118, 825, 112, 805, 122, 785, 118, 765, 125, 750, 115, 725, 108, 714, 118, 700, 126, 688, 134, 677, 118, 660, 108, 645, 107, 632, 98, 616, 84, 607, 68],
+    [998, 20, 1275, 20, 1275, 116, 1240, 135, 1228, 148, 1214, 145, 1200, 155, 1183, 160, 1176, 172, 1152, 174, 1138, 185, 1125, 187, 1114, 176, 1095, 165, 1075, 171, 1062, 184, 1040, 178, 1022, 182, 1012, 170, 1013, 156, 1008, 140, 1000, 127, 987, 118, 985, 104, 991, 88, 998, 68],
+    [846, 128, 868, 118, 885, 122, 896, 134, 897, 150, 889, 162, 887, 178, 875, 192, 860, 196, 846, 189, 835, 175, 830, 155, 836, 138],
+    [914, 152, 930, 149, 936, 162, 924, 172, 912, 166], [900, 176, 908, 178, 902, 192, 894, 190],
+    [702, 170, 712, 160, 722, 170, 725, 192, 740, 178, 765, 175, 790, 155, 784, 180, 770, 215, 752, 214, 735, 240, 706, 255, 694, 245, 698, 224, 703, 205, 697, 185],
+    [578, 172, 598, 178, 614, 178, 621, 190, 617, 206, 631, 214, 651, 212, 658, 197, 668, 190, 675, 202, 672, 220, 656, 226, 640, 234, 634, 254, 622, 246, 612, 226, 604, 238, 590, 238, 586, 216, 571, 208, 580, 190],
+    [793, 168, 810, 162, 825, 175, 822, 200, 806, 222, 791, 215, 786, 190],
+    [318, 264, 330, 251, 342, 259, 355, 250, 372, 259, 385, 270, 400, 254, 415, 248, 430, 257, 452, 258, 477, 251, 488, 263, 483, 284, 498, 276, 505, 290, 500, 311, 487, 314, 480, 305, 462, 301, 445, 300, 430, 309, 414, 313, 406, 325, 407, 338, 385, 345, 364, 344, 350, 334, 332, 324, 324, 300, 314, 280],
+    [108, 270, 125, 262, 140, 268, 155, 262, 178, 260, 200, 268, 209, 290, 204, 310, 214, 326, 200, 340, 185, 352, 165, 370, 148, 365, 130, 375, 105, 365, 115, 345, 102, 325, 112, 305, 104, 285],
+    [-20, 250, 30, 226, 60, 245, 90, 262, 85, 290, 60, 305, 35, 335, 14, 330, -20, 350],
+    [40, 372, 70, 362, 95, 375, 112, 402, 119, 432, 113, 452, 98, 470, 92, 490, 110, 501, 138, 496, 148, 510, 165, 521, 186, 524, 199, 526, 215, 536, 234, 548, 241, 565, 240, 600, -20, 600, -20, 512, 25, 505, 45, 480, 30, 450, 25, 420, 30, 390],
+    [214, 446, 227, 434, 236, 440, 230, 458, 236, 478, 229, 497, 213, 503, 209, 486, 215, 468],
+    [336, 433, 352, 441, 372, 427, 392, 414, 401, 428, 412, 437, 440, 438, 466, 433, 473, 418, 490, 415, 500, 402, 515, 410, 518, 440, 510, 470, 504, 488, 490, 498, 470, 495, 450, 502, 430, 490, 405, 495, 385, 510, 360, 505, 350, 490, 340, 475, 333, 455],
+    [545, 288, 556, 279, 565, 290, 568, 302, 549, 305, 541, 300],
+    [602, 305, 622, 293, 645, 284, 660, 294, 692, 295, 715, 284, 738, 283, 733, 302, 717, 307, 712, 325, 717, 344, 736, 348, 758, 353, 772, 352, 787, 364, 771, 380, 746, 390, 726, 386, 712, 368, 696, 372, 690, 396, 668, 418, 658, 450, 642, 460, 628, 462, 645, 435, 648, 405, 644, 384, 634, 370, 636, 356, 606, 346, 597, 322],
+    [570, 362, 580, 355, 590, 365, 588, 385, 573, 388, 563, 378],
+    [640, 500, 660, 490, 690, 488, 698, 505, 690, 530, 670, 535, 655, 545, 640, 531, 633, 515],
+    [700, 440, 712, 425, 738, 410, 760, 405, 790, 392, 798, 368, 815, 360, 830, 363, 838, 385, 845, 402, 830, 413, 818, 425, 824, 445, 820, 466, 826, 490, 819, 505, 820, 530, 834, 548, 815, 560, 792, 556, 780, 600, 675, 600, 680, 556, 700, 545, 715, 530, 712, 500, 705, 470],
+    [850, 408, 868, 404, 879, 412, 868, 425, 852, 423],
+    [815, 268, 826, 263, 834, 272, 830, 284, 817, 285],
+    [885, 268, 905, 255, 930, 250, 955, 245, 985, 242, 1000, 247, 1015, 240, 1040, 236, 1060, 224, 1056, 250, 1048, 275, 1055, 290, 1045, 310, 1030, 330, 1015, 335, 1005, 320, 985, 325, 970, 335, 955, 350, 940, 345, 925, 325, 905, 310, 895, 290, 878, 278],
+    [1147, 241, 1165, 233, 1185, 228, 1210, 235, 1225, 260, 1238, 290, 1230, 315, 1215, 335, 1190, 330, 1165, 330, 1150, 345, 1128, 362, 1119, 351, 1130, 332, 1138, 318, 1127, 304, 1133, 285, 1140, 262],
+    [898, 462, 915, 448, 925, 438, 945, 452, 960, 450, 975, 465, 1000, 450, 1020, 462, 1018, 490, 1000, 510, 970, 512, 940, 515, 915, 505, 900, 485],
+    [1062, 480, 1075, 465, 1095, 455, 1120, 441, 1138, 447, 1150, 432, 1165, 440, 1180, 465, 1170, 490, 1150, 505, 1130, 500, 1110, 508, 1097, 502, 1080, 505, 1066, 499],
+    [985, 400, 1000, 395, 1012, 408, 1002, 420, 986, 415], [415, 531, 430, 519, 455, 520, 475, 530, 455, 542, 430, 545], [1090, 258, 1101, 262, 1099, 275, 1088, 272],
+    [1200, 396, 1230, 386, 1275, 394, 1275, 432, 1226, 430, 1206, 416], [1100, 600, 1110, 556, 1125, 558, 1134, 600]
+  ].map(a => a.reduce((r, v, k) => k % 2 ? (r[r.length - 1].push(v - OY), r) : (r.push([v]), r), []));
+  const NAME = [['페이튼', 95, 150], ['로웬', 344, 84], ['슈샤이어', 470, 100], ['로헨델', 158, 317], ['욘', 64, 430], ['볼다이크', 120, 546], ['베른', 408, 283], ['아르테미스', 368, 466], ['유디아', 432, 458], ['루테란', 486, 466], ['플레체', 554, 317, 1], ['아르데타인', 622, 223], ['쿠르잔', 744, 205], ['애니츠', 676, 334], ['토토이크', 574, 401, 1], ['림레이크', 665, 514], ['거인의 정원', 862, 156], ['카다룸 제도', 826, 298, 1], ['세이크리아', 968, 288], ['침묵의 땅', 1184, 282], ['노크스미어', 1118, 476], ['파푸니카', 222, 488, 1]];
+  const smooth = p => { const n = p.length, f = v => +v.toFixed(1); let d = 'M' + p[0].map(f); for (let i = 0; i < n; i++) { const a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n], e = p[(i + 2) % n]; d += 'C' + [b[0] + (c[0] - a[0]) / 7, b[1] + (c[1] - a[1]) / 7, c[0] - (e[0] - b[0]) / 7, c[1] - (e[1] - b[1]) / 7, c[0], c[1]].map(f).join(' '); } return d + 'Z'; };
+  // 해역 모양: 타원을 살짝 일그러뜨려 바다 위에 번진 얼룩처럼
+  const blob = z => { const [x, y, a, b, r] = z.c, t = r * Math.PI / 180, q = []; for (let k = 0; k < 14; k++) { const w = k / 14 * Math.PI * 2, s = 1 + .055 * Math.sin(w * 3 + z.i * 1.7) + .035 * Math.cos(w * 5 + z.i), u = Math.cos(w) * a * s * 1.04, v = Math.sin(w) * b * s * 1.04; q.push([x + u * Math.cos(t) - v * Math.sin(t), y + u * Math.sin(t) + v * Math.cos(t)]); } return smooth(q); };
+  const saved = store.get('loa-sea', null) || {}, st = { sea: SEA[saved.sea] ? saved.sea : 'all', t: TYPE[saved.t] ? saved.t : 'all', top: !!saved.top, sel: null };
+  let k = 1, box, svg, raf = 0, fin = 0;
+  const hit = z => (st.sea === 'all' || z.sea === st.sea) && (st.t === 'all' || z.t === st.t) && (!st.top || z.lv === 4);
+  const lvT = z => z.lv ? 'Lv.' + z.lv : 'Lv. 미확인', ty = t => `<i class="sea-sw" style="--c:${TYPE[t][1]}"></i>${TYPE[t][0]}`;
+  const press = (k, v, l, on) => `<button type="button" data-sea-${k}="${v}" aria-pressed="${on}">${l}</button>`;
+  function head() {
+    const L = Z.filter(hit), n = L.reduce((a, z) => a + z.p.length, 0);
+    return `<div class="sea-step"><span>바다</span><div class="co-views" role="group" aria-label="바다">${press('s', 'all', '전체', st.sea === 'all')}${Object.entries(SEA).map(([s, [l]]) => press('s', s, l.split('의')[0], st.sea === s)).join('')}</div></div>
+      <div class="sea-step"><span>해역</span><div class="sea-types" role="group" aria-label="해역 종류">${press('t', 'all', '전체', st.t === 'all')}${Object.keys(TYPE).map(t => press('t', t, ty(t), st.t === t)).join('')}</div></div>
+      <div class="sea-sum"><b>${n ? `둘러볼 자리 ${n}곳` : '해당하는 자리가 없어요'}</b><label><input type="checkbox" data-sea-top${st.top ? ' checked' : ''}>Lv.4 해역만</label></div>`;
+  }
+  function chart() {
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="아크라시아 바다와 황금어장 자리"><defs><pattern id="seaDot" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r=".7" fill="#4a4b4a"/></pattern></defs>
+      <rect width="${W}" height="${H}" fill="#1f2323"/><rect width="${W}" height="${H}" fill="url(#seaDot)"/>
+      <path class="sea-shelf" d="${LAND.map(smooth).join('')}"/>
+      ${Z.map(z => `<path class="sea-z" data-z="${z.i}" style="--c:${TYPE[z.t][1]}" d="${blob(z)}"/>`).join('')}
+      <path class="sea-land" d="${LAND.map(smooth).join('')}"/>
+      ${NAME.map(([n, x, y, o]) => `<text class="sea-n${o ? ' on' : ''}" x="${x}" y="${y - OY}">${n}</text>`).join('')}
+      ${Z.map(z => `<g class="sea-g${z.lv === 4 ? ' top' : ''}" data-z="${z.i}">${z.p.map(([x, y]) => `<circle class="sea-p" cx="${x}" cy="${y}"/>`).join('')}</g>`).join('')}
+      ${Z.filter(z => z.lv).map(z => `<text class="sea-lv" data-z="${z.i}" x="${z.c[0]}" y="${(z.c[1] - z.c[3]).toFixed(1)}">Lv.${z.lv}</text>`).join('')}</svg>`;
+  }
+  function list() {
+    const L = Z.filter(hit); if (!L.length) return '';
+    return Object.entries(SEA).map(([s, [l]]) => { const a = L.filter(z => z.sea === s).sort((x, y) => (y.lv === 4) - (x.lv === 4) || Object.keys(TYPE).indexOf(x.t) - Object.keys(TYPE).indexOf(y.t)); return a.length ? `<section><h3>${l} <small>${a.reduce((n, z) => n + z.p.length, 0)}곳</small></h3>${a.map(z => `<button type="button" data-sea-z="${z.i}" aria-pressed="${st.sel === z.i}"><i class="sea-sw" style="--c:${TYPE[z.t][1]}"></i><span>${z.name}<small>${TYPE[z.t][0]} 해역</small></span><em class="${z.lv === 4 ? 'top' : ''}">${z.lv ? 'Lv.' + z.lv : ''}</em><b>${z.p.length}곳</b></button>`).join('')}</section>` : ''; }).join('');
+  }
+  function info() {
+    const z = Z[st.sel]; if (!z) return '<p>해역이나 점을 누르면 이름과 레벨이 나와요.</p>';
+    return `<div>${ty(z.t)} 해역</div><b>${SEA[z.sea][0].split('의')[0]} · ${z.name}</b><p>${lvT(z)} · 황금어장 자리 ${z.p.length}곳${z.ok ? ' · 두 자료에서 확인' : ''}</p>`;
+  }
+  function html() {
+    return `<div class="co sea"><div class="co-top"><h2>황금어장 지도</h2><p>황금어장이 열리면 시스템 채팅에 바다와 해역 종류가 떠요. 채팅에 나온 대로 고르면 둘러볼 자리만 남아요.</p></div>
+      <div class="sea-head">${head()}</div>
+      <div class="sea-frame"><div class="sea-box" tabindex="0" aria-label="지도. 끌어서 옮길 수 있어요">${chart()}</div><div class="sea-zoom"><button type="button" data-sea-k="1.5" aria-label="확대">+</button><button type="button" data-sea-k="0.667" aria-label="축소">−</button></div></div>
+      <div class="sea-under"><div class="sea-info" aria-live="polite">${info()}</div><div class="sea-key"><span><i class="d top"></i>Lv.4 해역의 자리</span><span><i class="d"></i>그 밖의 자리</span></div></div>
+      <div class="sea-tips"><section><h3>한 번 열리면 30분</h3><p>입질을 맞히기 쉽고, 미끼가 줄지 않을 때도 있어요.</p></section><section><h3>전설 물고기는 Lv.4에서</h3><p>유저 확인으로는 Lv.1은 고급, Lv.2는 희귀, Lv.3은 영웅까지 나와요.</p></section><section><h3>자리는 해역 안에서 바뀌어요</h3><p>같은 해역에도 자리가 여러 곳이에요. 근처에 비프로스트를 찍어 두면 빨리 돌 수 있어요.</p></section></div>
+      <div class="sea-list">${list()}</div>
+      <p class="co-foot">2026년 12월 31일 기준. 공식 자료가 아니라 유저들이 찾은 자리예요. <a href="https://loaup.com/information/golden-fishery" target="_blank" rel="noopener">로아업 황금어장 지도</a>와 <a href="https://arca.live/b/lostark/193376384" target="_blank" rel="noopener">알데바란 포인트 연구 글</a>을 참고해 새로 그렸고, 해안선과 해역 모양은 단순하게 줄였어요. 아직 안 알려진 자리가 더 있을 수 있어요.</p></div>`;
+  }
+  const mark = () => { if (!svg) return; svg.querySelectorAll('[data-z]').forEach(e => { const z = Z[e.dataset.z]; e.classList.toggle('off', !hit(z)); e.classList.toggle('sel', st.sel === z.i); }); };
+  const put = (z, cx, cy) => { k = z; svg.style.setProperty('--z', z); svg.style.width = W * z + 'px'; svg.style.height = H * z + 'px'; box.scrollLeft = cx * z - box.clientWidth / 2; box.scrollTop = cy * z - box.clientHeight / 2; };
+  const mid = () => [(box.scrollLeft + box.clientWidth / 2) / k, (box.scrollTop + box.clientHeight / 2) / k];
+  const least = () => Math.max(box.clientWidth / W, box.clientHeight / H), cap = z => Math.max(least(), Math.min(5, z));
+  function go(z, cx, cy, quick) {
+    z = cap(z); cancelAnimationFrame(raf); clearTimeout(fin); const [ax, ay] = mid(), a = k, t0 = performance.now(), ms = 380;
+    const end = () => { cancelAnimationFrame(raf); clearTimeout(fin); put(z, cx, cy); };
+    if (quick || matchMedia('(prefers-reduced-motion:reduce)').matches) return end();
+    const f = t => { const u = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - u, 3); put(a * Math.pow(z / a, e), ax + (cx - ax) * e, ay + (cy - ay) * e); u < 1 ? raf = requestAnimationFrame(f) : clearTimeout(fin); };
+    raf = requestAnimationFrame(f); fin = setTimeout(end, ms + 160);
+  }
+  function view(quick) {
+    box.style.height = st.sea === 'all' && box.clientWidth >= 700 ? Math.floor(box.clientWidth * H / W) + 'px' : '';
+    let r = [0, 0, W, H + OY]; r = st.sea === 'all' ? r : SEA[st.sea][1]; r = [r[0], r[1] - (st.sea === 'all' ? 0 : OY), r[2], r[3] - OY];
+    go(Math.min(box.clientWidth / (r[2] - r[0]), box.clientHeight / (r[3] - r[1])), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, quick);
+  }
+  function draw() { const el = $('sea'); Fx.patch(el.querySelector('.sea-head'), head()); Fx.patch(el.querySelector('.sea-list'), list()); el.querySelector('.sea-info').innerHTML = info(); el.querySelector('[data-sea-top]').checked = st.top; mark(); store.set('loa-sea', { sea: st.sea, t: st.t, top: st.top }); }
+  function choose(i, move) { st.sel = i; draw(); if (move) { const z = Z[i]; go(Math.max(k, Math.min(box.clientWidth / (z.c[2] * 5), box.clientHeight / (z.c[3] * 5), 3.2)), z.c[0], z.c[1]); } }
+  function wire() {
+    box = $('sea').querySelector('.sea-box'); svg = box.querySelector('svg'); let drag = null, moved = 0, pin = null;
+    box.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; drag = [e.clientX, e.clientY, box.scrollLeft, box.scrollTop]; moved = 0; });
+    addEventListener('pointermove', e => { if (!drag) return; if (!box.isConnected || !(e.buttons & 1)) { drag = null; return; } const x = e.clientX - drag[0], y = e.clientY - drag[1]; moved = Math.max(moved, Math.abs(x) + Math.abs(y)); box.scrollLeft = drag[2] - x; box.scrollTop = drag[3] - y; });
+    addEventListener('pointerup', () => { drag = null; });
+    const two = e => { const [a, b] = e.touches, r = box.getBoundingClientRect(); return [Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top]; };
+    box.addEventListener('touchstart', e => { if (e.touches.length === 2) { cancelAnimationFrame(raf); clearTimeout(fin); const [d, x, y] = two(e); pin = [d, k, (box.scrollLeft + x) / k, (box.scrollTop + y) / k]; } }, { passive: true });
+    box.addEventListener('touchmove', e => { if (!pin || e.touches.length !== 2) return; e.preventDefault(); const [d, x, y] = two(e), z = cap(pin[1] * d / pin[0]); put(z, pin[2] - (x - box.clientWidth / 2) / z, pin[3] - (y - box.clientHeight / 2) / z); }, { passive: false });
+    box.addEventListener('touchend', () => { pin = null; });
+    box.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const [x, y] = mid(); go(k * Math.exp(-e.deltaY / 240), x, y, true); }, { passive: false });
+    box.addEventListener('click', e => { if (moved > 6) return; const t = e.target.closest('[data-z]'); if (t && !t.classList.contains('off')) choose(+t.dataset.z, false); });
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-sea-s],[data-sea-t],[data-sea-z],[data-sea-k]'); if (!b || !box) return; const d = b.dataset;
+    if (d.seaK) { const [x, y] = mid(); return go(k * +d.seaK, x, y); }
+    if (d.seaZ) { choose(+d.seaZ, true); return $('sea').querySelector('.sea-frame').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    if (d.seaS) { st.sea = d.seaS; if (st.sel != null && !hit(Z[st.sel])) st.sel = null; draw(); view(); } else { st.t = d.seaT; if (st.sel != null && !hit(Z[st.sel])) st.sel = null; draw(); }
+  });
+  document.addEventListener('change', e => { if (!e.target.matches?.('[data-sea-top]')) return; st.top = e.target.checked; if (st.sel != null && !hit(Z[st.sel])) st.sel = null; draw(); });
+  addEventListener('resize', () => { if (box?.isConnected && !$('sea').hidden) { const [x, y] = mid(); if (st.sea === 'all') return view(true); put(cap(k), x, y); } });
+  function open() {
+    $('res').hidden = true; $('hw').hidden = true; $('co').hidden = true; $('sea').hidden = false; document.body.classList.add('compact');
+    $('sea').innerHTML = html(); wire(); mark(); view(true); Fx.enter($('sea'), { y: 16, ms: 260 });
+    $('sea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  return { open, Z, LAND, blob };
 })();
 // ===== 성장: 한 단계 올릴 때 전투력이 얼마나 오르는지 =====
 // 전투력 = 기본 공격력 × 각인 × 보석 × 코어 × 젬 × 마력 주입 …(모두 곱). 공식이 공개되지 않아 2026-12-31에 84명(7명 원정대 52, 공개 표본 32)의 실제 전투력으로 역산했다.
@@ -4206,14 +4394,14 @@ $('toDeal').addEventListener('click', async e => {
 $('home').addEventListener('click', e => {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  const homeURL = e.currentTarget.href, page = ['res', 'hw', 'co'].map($).find(x => !x.hidden);
+  const homeURL = e.currentTarget.href, page = ['res', 'hw', 'co', 'sea'].map($).find(x => !x.hidden);
   picking = '';
   ++searchVersion; // 홈으로 돌아간 뒤 이전 조회의 응답이 도착해도 무시
   const back = () => { window.scrollTo({ top: 0, behavior: 'instant' }); Fx.stage(() => {
   Ark.hide();
   current = ''; D = null; tab = 'eq';
   $('res').hidden = true;
-  $('hw').hidden = true; $('co').hidden = true;
+  $('hw').hidden = true; $('co').hidden = true; $('sea').hidden = true;
   document.body.classList.remove('compact');
   $('q').value = '';
   status('');
@@ -4227,6 +4415,8 @@ $('toHw').addEventListener('click', e => { e.preventDefault(); HW.open(); });
 $('hwOpen').addEventListener('click', () => HW.open());
 $('toCo').addEventListener('click', e => { e.preventDefault(); Co.open(); });
 $('coOpen').addEventListener('click', () => Co.open());
+$('toSea').addEventListener('click', e => { e.preventDefault(); Sea.open(); });
+$('seaOpen').addEventListener('click', () => Sea.open());
 
 
 // ===== 숙제: 바로가기 원정대의 주간 레이드 체크와 골드 합계. 기록은 중계 서버에 저장하고, 고치기는 본캐 비밀번호로 =====
@@ -4418,7 +4608,7 @@ const HW = (() => {
     if (who !== undefined && who !== (S.owner || '')) Fx.enter(el.querySelector('.hw-detail'), { y: 14, ms: 320 });
   }
   function open(owner) {
-    $('res').hidden = true; $('co').hidden = true; const fresh = $('hw').hidden; $('hw').hidden = false; document.body.classList.add('compact');
+    $('res').hidden = true; $('co').hidden = true; $('sea').hidden = true; const fresh = $('hw').hidden; $('hw').hidden = false; document.body.classList.add('compact');
     if (fresh) Fx.enter($('hw'), { y: 16, ms: 260 });
     if (owner) S.owner = owner;
     if (S.loaded) render(); if (!S.loaded || Date.now() - (S.at || 0) > 60000) load().then(render); if (!S.loaded) render();
@@ -4504,6 +4694,7 @@ HW.bind();
 }
 if (location.hash === '#hw') setTimeout(() => HW.open(), 0);
 if (location.hash === '#co') setTimeout(() => Co.open(), 0);
+if (location.hash === '#sea') setTimeout(() => Sea.open(), 0);
 if(localMode){
   document.body.classList.add('local');
   document.querySelector('.crewhead').innerHTML='<b>loa lookup　/　전투 계산기</b><span>저장된 6인 세팅</span>';
@@ -5201,6 +5392,30 @@ details[open]>summary~*{will-change:auto}
  .hw-tools{margin-left:0;width:100%}
 }
 footer .fmark{font-weight:560}
+#sea{padding:48px 24px 80px;scroll-margin-top:60px}
+.sea-head{margin:26px 0 14px;display:grid;gap:12px}.sea-step{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:8px;font-size:14px;color:var(--slate)}.sea-step .co-views{margin:0}
+.sea-types{display:flex;flex-wrap:wrap;gap:6px}.sea-types button{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:var(--rs);background:var(--plate);color:var(--ink);padding:10px 14px;min-height:42px;font:500 14px var(--font);cursor:pointer}.sea-types button[aria-pressed=true]{background:var(--dark);color:var(--on);font-weight:600}
+.sea-sw{display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--c);flex:none}
+.sea-sum{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:16px;min-height:44px;color:var(--ink)}.sea-sum b{font-weight:650}.sea-sum label{display:inline-flex;align-items:center;gap:9px;font-size:14px;min-height:44px;cursor:pointer}.sea-sum input{width:20px;height:20px;margin:0;accent-color:var(--ver)}
+.sea-frame{position:relative;border-radius:var(--r);overflow:hidden;background:#1f2323;isolation:isolate}
+.sea-box{height:min(66vh,560px);overflow:auto;cursor:grab;scrollbar-width:none;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}.sea-box::-webkit-scrollbar{display:none}.sea-box:active{cursor:grabbing}.sea-box:focus-visible{outline:2px solid var(--mark);outline-offset:-2px}
+.sea-box svg{display:block;max-width:none}
+.sea-shelf{fill:none;stroke:#343a39;stroke-width:9;stroke-linejoin:round}.sea-land{fill:#d6d3ca;stroke:#f1eee6;stroke-width:calc(1px/var(--z))}
+.sea-z{fill:var(--c);fill-opacity:.36;stroke:var(--c);stroke-width:calc(1.4px/var(--z));stroke-opacity:.85;cursor:pointer;transition:fill-opacity .22s,stroke-opacity .22s}.sea-z:hover{fill-opacity:.52}.sea-z.sel{fill-opacity:.66;stroke:#fff;stroke-opacity:1;stroke-width:calc(2.2px/var(--z))}.sea-z.off{fill-opacity:.05;stroke-opacity:.16;cursor:default}
+.sea-n{font:600 calc(12px/var(--z)) var(--font);fill:#4d4b45;text-anchor:middle;pointer-events:none}
+.sea-n.on{fill:#f1eee6;stroke:#1f2323;stroke-width:calc(3px/var(--z));paint-order:stroke}
+.sea-lv{font:700 calc(11.5px/var(--z)) var(--font);fill:#fff;stroke:#1f2323;stroke-width:calc(3px/var(--z));paint-order:stroke;text-anchor:middle;pointer-events:none;transition:opacity .22s}.sea-lv.off{opacity:0}
+.sea-p{r:calc(4.6px/var(--z));fill:#fff6dc;stroke:#1f2323;stroke-width:calc(1.6px/var(--z));cursor:pointer}.sea-g.top .sea-p{r:calc(5.4px/var(--z));fill:var(--ver);stroke:#fff}.sea-g{transition:opacity .22s}.sea-g.off{opacity:0;pointer-events:none}.sea-g.sel .sea-p{r:calc(7px/var(--z))}
+.sea-zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}.sea-zoom button{width:44px;height:44px;border:0;border-radius:var(--rs);background:#e6e5e1;color:#232322;font:500 22px/1 var(--font);cursor:pointer}
+.sea-under{display:flex;justify-content:space-between;align-items:flex-start;gap:10px 24px;margin:14px 2px 0;min-height:66px}
+.sea-info{font-size:14px;line-height:1.5;color:var(--slate)}.sea-info p{margin:0!important;font-size:14px}.sea-info b{display:block;font-size:18px;font-weight:650;color:var(--ink)}.sea-info div{display:flex;align-items:center;gap:7px}
+.sea-key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--slate);line-height:21px}.sea-key span{display:inline-flex;align-items:center;gap:7px}.sea-key .d{width:11px;height:11px;border-radius:50%;background:#fff6dc;box-shadow:0 0 0 1.6px #232322}.sea-key .d.top{background:var(--ver)}
+.sea-tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 28px;margin:30px 0 0}.sea-tips h3{margin:0 0 4px;font-size:16px;font-weight:650}.sea-tips p{margin:0;font-size:14px;line-height:1.6;color:var(--slate);word-break:keep-all}
+.sea-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:34px 0 0;align-items:start}.sea-list section{padding:18px 14px 10px;border-radius:var(--r);background:var(--glass)}.sea-list h3{margin:0 6px 8px;font-size:17px;font-weight:650}.sea-list h3 small{font-weight:500;color:var(--slate);font-size:13px}
+.sea-list button{display:grid;grid-template-columns:12px minmax(0,1fr) auto 34px;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;color:var(--ink);font:500 14px var(--font);text-align:left;cursor:pointer}.sea-list button[aria-pressed=true]{background:var(--plate);border-radius:10px}.sea-list span small{display:block;color:var(--slate);font-size:12px}.sea-list em{font:600 13px var(--num);color:var(--slate)}.sea-list em.top{color:var(--ver)}.sea-list b{font:600 14px var(--num);text-align:right}
+@media(max-width:900px){.sea-list,.sea-tips{grid-template-columns:1fr}}
+@media(max-width:560px){#sea{padding:32px 16px 64px}.sea-under{flex-direction:column-reverse}.sea-step{grid-template-columns:1fr;gap:6px}.sea-step .co-views{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.sea-step .co-views button{padding:11px 2px;font-size:14px}.sea-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.sea-types button{justify-content:center;padding:10px 4px}.sea-box{height:min(62vh,460px)}}
+@media(prefers-reduced-motion:reduce){.sea-z,.sea-g,.sea-lv{transition:none}}
 </style>
 <script>
 /* 첫 화면 도면: 여덟 면 보석을 선으로 그려 천천히 돌리고, 꼭짓점 두 곳의 화면 좌표를 측정점으로 보여 준다 */

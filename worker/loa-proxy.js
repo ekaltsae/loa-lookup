@@ -371,7 +371,7 @@ export default {
     let name;
     try { name = decodeURIComponent(m[2]).normalize('NFC'); } catch (e) { return json({ error: 'path' }, 404); }
     if (!/^[가-힣A-Za-z0-9]{1,16}$/.test(name)) return json({ error: 'name' }, 400);
-    const u = `${API}/${m[1]}/${encodeURIComponent(name)}${m[3] || ''}`, ttl = m[3] === '/profiles' ? 600 : 180;
+    const u = `${API}/${m[1]}/${encodeURIComponent(name)}${m[3] || ''}`, ttl = m[3] === '/profiles' ? 120 : 30; // 검색하면 바로 최신 장비가 보이도록 짧게 기억한다
     const hit = mem.get(u);
     if (!(hit && Date.now() - hit.t < ttl * 1000) && !CREW.includes(name) && !guestOk(req)) return json({ error: 'busy' }, 429);
 

@@ -4,6 +4,7 @@
 // - 캐릭터 조회는 누구나 검색할 수 있습니다. API 한도(분당 100회)를 지키려고 7명 외 이름은 분당 횟수를 제한합니다.
 // - 전투 분석·숙제 저장은 바로가기 7명, 업적 점수는 7명과 그 원정대만 됩니다.
 // - 업적 점수: 공식 전투정보실 페이지에서 캐릭터당 하루 1번 읽어 KV에 저장합니다.
+// - 바로가기 7명은 마지막 조회 결과를 KV에 두었다가 /snap/이름 으로 바로 내줍니다(게임 서버를 기다리지 않음).
 // - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
 //   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
 
@@ -47,6 +48,34 @@ async function cached(u, env, ttlSec) {
     if (mem.size > 300) mem.delete(mem.keys().next().value);
   }
   return v;
+}
+
+// 7명 저장본: 내용이 바뀌었을 때만, 최소 10분 간격으로 KV에 씁니다(하루 쓰기 한도 보호).
+const kept = new Map();
+async function keep(env, kind, name, v) {
+  if (!env.REC || v.kept) return;
+  v.kept = true;
+  const key = `snap:${kind}:${name}`;
+  try {
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(v.body)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    let old = kept.get(key);
+    if (!old) { const g = await env.REC.getWithMetadata(key, 'stream'); if (g.value) await g.value.cancel(); old = g.metadata; }
+    if (old && (old.h === h || Date.now() - old.t < 600000)) { kept.set(key, old); return; }
+    const meta = { h, t: Date.now() };
+    await env.REC.put(key, v.body, { metadata: meta });
+    kept.set(key, meta);
+  } catch (e) { /* 저장본은 없어도 조회에는 지장이 없습니다 */ }
+}
+async function snap(req, env, url) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405);
+  let name;
+  try { name = decodeURIComponent(url.pathname.slice('/snap/'.length)).normalize('NFC'); } catch (e) { return json({ error: 'path' }, 404); }
+  if (!CREW.includes(name) || !env.REC) return json({ error: 'not_allowed' }, 403);
+  const [a, s, h] = await Promise.all([env.REC.getWithMetadata(`snap:a:${name}`), env.REC.get(`snap:s:${name}`), env.REC.get(`achv:${name}`)]);
+  if (!a.value) return json({ error: 'not_found' }, 404);
+  return new Response(`{"t":${(a.metadata && a.metadata.t) || 0},"armory":${a.value},"siblings":${s || '[]'},"ach":${h || 'null'}}`, {
+    headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }
+  });
 }
 
 // 7명 외 이름을 새로 불러올 때만 셉니다(기억해 둔 응답은 세지 않음). 서버 인스턴스마다 따로 세는 대략적인 제한입니다.
@@ -230,7 +259,7 @@ async function homework(req, env, url) {
   if (!env.REC) return json({ error: 'not_ready' }, 500);
   if (url.pathname === '/hw' && req.method === 'GET') {
     const owners = {}, pins = {};
-    await Promise.all(CREW.map(async n => { owners[n] = await env.REC.get(`hw:${n}`, 'json'); pins[n] = !!(await env.REC.get(`pin:${n}`)); }));
+    await Promise.all(CREW.map(async n => { const [a, b] = await Promise.all([env.REC.get(`hw:${n}`, 'json'), env.REC.get(`pin:${n}`)]); owners[n] = a; pins[n] = !!b; }));
     return json({ owners, pins });
   }
   let name = '';
@@ -276,13 +305,14 @@ async function achv(req, env, url) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (req.headers.get('Origin') !== SITE) return json({ error: 'origin' }, 403);
     const url = new URL(req.url);
     if (url.pathname.startsWith('/fight/')) return fight(req, env, url);
     if (url.pathname === '/hw' || url.pathname.startsWith('/hw/')) return homework(req, env, url);
     if (url.pathname.startsWith('/achv/')) return achv(req, env, url);
+    if (url.pathname.startsWith('/snap/')) return snap(req, env, url);
 
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!keyOf(env)) return json({ error: 'no_key' }, 500);
@@ -298,6 +328,7 @@ export default {
     if (!(hit && Date.now() - hit.t < ttl * 1000) && !CREW.includes(name) && !guestOk(req)) return json({ error: 'busy' }, 429);
 
     const v = await cached(u, env, ttl);
+    if (v.status === 200 && m[3] !== '/profiles' && CREW.includes(name)) ctx.waitUntil(keep(env, m[1] === 'characters' ? 's' : 'a', name, v));
     return new Response(v.body, {
       status: v.status,
       headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }

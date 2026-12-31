@@ -1820,20 +1820,20 @@ const X={
 const FIT_SURA={'수라결 기본 공격':.99875,'천왕지무':.998,'성운멸쇄권':.92866,'파천섬광':.99531,'진 파공권':.9967,'비상격':.99702,'연쇄 돌풍':1,'권왕의 진격':.99728,'척결':1.0022,'비뢰격':.99688,'휩쓸기':.99603,'천문격파':1.0042,'환무월명권':1.0039};
 const FIT={"브레이커":{"성운멸쇄권":0.99988,"권왕십이식 : 낙화":0.073697,"파천섬광":0.99874,"권왕십이식 : 풍랑":0.056129,"천기심권":0.99843,"천왕지무":1.0045,"연의붕권":1.0001,"대지파쇄권":0.99783,"백렬권":0.99971,"금강난격":0.99753,"권왕의 진격":1.0019,"비뢰격":1.0029,"천문격파":1.0188,"환무월명권":1.0196},"건슬링어":{"세븐 샷건":1.0111,"마탄의 사수":1.052,"절멸의 탄환":1.0171,"불스 아이":1.0028,"샷건 연사":1.0156,"프리즌 불릿":1.0032,"포커스 샷":1.0038,"타겟 다운":1.004,"레인 오브 불릿":1.0034,"대재앙":1.002,"데스파이어":1.002,"최후의 만찬":1.3411,"피스키퍼":1.0006,"민첩한 사격":1.0042,"퀵 스텝":1.004,"AT02 유탄":1.0036,"황혼의 눈":1.0035,"대구경 폭발 탄환":1.0034},"블래스터":{"포격 : 스틸 레인":0.88839,"포격 : 집중포화":0.2942,"포격 : 에너지 포":0.29235,"미사일 런처":1.0002,"포격 : 곡사포":0.13315,"중력 폭발":0.99893,"미사일 폭격":1.0007,"공중 폭격":1.2534,"포탑 소환":0.99819,"화염방사기":0.99947,"네이팜탄":0.9034,"전방 포격":1.0001,"미사일 포화":1.0003,"헤비 터렛":0.99982},"워로드":{"가디언의 낙뢰":1.0592,"실드 대시":0.99034,"풀배럴 캐넌":0.99484,"리프 어택":0.99127,"방패 돌진":0.99333,"전장의 방패":0.98994,"방패 밀치기":0.99047,"방패 격동":0.99121,"증오의 함성":0.61958,"대쉬 어퍼 파이어":0.99295,"심판의 창":0.99281,"가디언의 수호":0.99315},"호크아이":{"스파이럴 애로우":0.98175,"스나이프":1.0003,"데들리 애로우":1.1959,"락온":0.98296,"가이던스 애로우":0.98393,"차징 샷":0.98342,"호크 샷":0.98608,"샤프 슈터":0.98181,"그림자 화살":0.97785,"래피드 샷":0.98024,"이동 베기":0.98124,"펜리르의 전령":4.3534,"골든 아이":0.99192}};
 
-function read(a){
+function read(a,x){
  const st=t=>(a.ArmoryProfile?.Stats||[]).find(s=>s.Type===t), tip=t=>clean((st(t)?.Tooltip||[]).join(' '));
- const c={a,cls:a.ArmoryProfile?.CharacterClassName||'',styles:{},engr:{},parts:[],cd:100,crit:0,conf:S[a.ArmoryProfile?.CharacterClassName]||{}};
+ const c={a,cls:a.ArmoryProfile?.CharacterClassName||'',styles:{},engr:{},parts:[],cd:100,crit:x?.crit||0,x:x||null,conf:S[a.ArmoryProfile?.CharacterClassName]||{}};
  for(const s of a.ArkPassive?.Styles||[])if(s.IsLearned)c.styles[clean(s.Name)]=flat(s.Tooltip);
  c.known=({브레이커:['권왕파천무','권왕십이식 : 풍랑'],건슬링어:['평화주의자'],블래스터:['포격 강화','A.C.T 호출'],워로드:['전투 태세'],호크아이:['죽음의 습격']}[c.cls]||['?']).every(n=>c.styles[n]);
  c.sura=!!c.styles['수라의 길'];if(c.sura)c.known=true;
  c.spec=tip('특화');c.swift=tip('신속');
- c.crit=get(tip('치명'),/적중률이 ([\d.]+)%/);
+ c.crit+=get(tip('치명'),/적중률이 ([\d.]+)%/);
  const mul=(label,v)=>{if(v)c.parts.push([label,pc(v)])};
  for(const e of a.ArmoryEngraving?.Effects||[]){
   const n=clean(e.Name),t=clean(e.Description);c.engr[n]=t;
   if(/아드레날린/.test(n)){mul('아드레날린 6중첩',get(t,/공격력이 ([\d.]+)%/)*(get(t,/최대 (\d+) ?중첩/)||6));c.crit+=get(t,/적중률이 (?:추가로 )?([\d.]+)%/);continue}
   const cd=get(t,/치명타 피해량이 ([\d.]+)% 증가/);
-  if(cd){c.cd+=cd;if(/예리한 둔기/.test(n))c.parts.push(['예리한 둔기 감소 기대값',BLUNT]);continue}
+  if(cd){c.cd+=cd;if(/예리한 둔기/.test(n))c.parts.push(['예리한 둔기 감소 기대값',x?.top?1:BLUNT]);continue}
   if(/타격의 대가|속전속결|슈퍼 차지|기습의 대가|결투의 대가|돌격대장/.test(n))continue;
   mul(n,get(t,GEN));
   c.crit+=get(t,/치명타 적중률이 ([\d.]+)% 증가/);
@@ -1851,7 +1851,7 @@ function read(a){
    c.move=A('수라의 길',/투기 : 이동 ?속도가 ([\d.]+)%/)+A('수라의 길',/수라결 : [^.]*?이동 ?속도가 ([\d.]+)%/)}}
  else if(c.cls==='건슬링어'){
   const p=c.styles['평화주의자'];
-  mul('시크릿 불릿',A('시크릿 불릿',GEN));if(c.styles['시크릿 불릿'])mul('시크릿 불릿 확률 효과 기대값',5);
+  mul('시크릿 불릿',A('시크릿 불릿',GEN));if(c.styles['시크릿 불릿'])mul('시크릿 불릿 확률 효과 기대값',x?.top?37.5:5);
   mul('총기 교체 기술',A('총기 교체 기술',GEN));
   if(p){mul('평화주의자',get(p,/적에게 주는 피해가 ([\d.]+)% 증가/));c.crit+=get(p,/치명타 적중률 ([\d.]+)%/)}
  }else if(c.cls==='블래스터'){mul('A.C.T 호출',A('A.C.T 호출',/모든 피해량이 ([\d.]+)%/));mul('신속 포격',A('신속 포격',GEN));mul('위치 이동 시스템',A('위치 이동 시스템',GEN))}
@@ -1898,6 +1898,7 @@ function skill(c,x,name,cf){
   const per=t.match(/1 ?당 적에게 주는 피해가 ([\d.]+)%/);
   let m=X[n]?X[n](t):per?pc(+per[1]*(c.sura?70:100)):/양손의 샷건은 기본 피해량의/.test(t)?get(t,/기본 피해량의 ([\d.]+)%/)*2/100:pc(get(t,GEN)||get(t,/([\d.]+)% 증가된 피해를 준다/));
   if(/파티원/.test(t)&&/받는 피해/.test(t))m=1;
+  if(c.x&&/무력화 (?:중|상태)/.test(t))m=c.x.stagger?pc(get(t,/무력화[^.]*?([\d.]+)% 증가/)):1; // 최대 피해 계산: 무력화 조건 트라이포드
   if(/헤드 ?어택/.test(all)&&!noHead)m*=pc(get(t,/헤드 ?어택으로 적중 시 적에게 주는 피해가 추가로 ([\d.]+)%/));
   tm*=m;
  }
@@ -1916,12 +1917,12 @@ function skill(c,x,name,cf){
  if(!awake){
   if(!head&&!back)add('타격의 대가',pc(E('타격의 대가')));
   // 기본 피해는 모든 공격에, 추가 피해는 헤드·백 어택에 절반의 성공률로 붙는다(각성기 제외)
-  for(const [n,on] of [['결투의 대가',head],['기습의 대가',back]])add(n,pc(E(n)+(on?get(c.engr[n],/추가로 ([\d.]+)%/)*.5:0)));
+  for(const [n,on] of [['결투의 대가',head],['기습의 대가',back]])add(n,pc(E(n)+(on?get(c.engr[n],/추가로 ([\d.]+)%/)*(c.x?.top?1:.5):0)));
   if(/홀딩|캐스팅|드로우/.test(type))add('속전속결',pc(E('속전속결')));
   if(/차지/.test(type))add('슈퍼 차지',pc(E('슈퍼 차지')));
  }else add('특화(각성 피해)',pc(get(c.spec,/각성 스킬의 피해량이 ([\d.]+)%/)));
- if(back&&!head)add('백 어택 기대값',BACK);
- if(head){add('헤드 어택 기대값',HEAD);if(c.extraHead)add('헤드 약점 노출',pc(c.taken+c.extraHead)/pc(c.taken))}
+ if(back&&!head){add('백 어택 기대값',c.x?.top?1.05:BACK);if(c.x?.top)crit+=10}
+ if(head){add('헤드 어택 기대값',c.x?.top?1.2:HEAD);if(c.extraHead)add('헤드 약점 노출',pc(c.taken+c.extraHead)/pc(c.taken))}
  // 직업 효과
  const A=(n,re)=>get(c.styles[n],re);let wedge=0,K=BASE;
  if(c.cls==='브레이커'){
@@ -1977,10 +1978,10 @@ function skill(c,x,name,cf){
  }
  const mode=cf.mode?modeUse(c,name,cf.mode,get(gt,/재사용 대기시간 ([\d.]+)%/)):cf.wait&&cool&&c.styles['포격 강화']?modeWait(c,cool,63):null;
  if(mode)cool=mode.every;
- return {name,hit,head,back,cd,dps:cool>.5?hit/cool:null,cool,mode,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
+ return {name,hit,critTop:(1+cd/100)*pc(wedge)*pc(gr.chL),head,back,cd,dps:cool>.5?hit/cool:null,cool,mode,awake,icon:cf.icon||x.Icon,base,crit,critF,parts,fit,K,proxy:!!cf.from};
 }
-function dealer(a){
- const c=read(a),out=[];
+function dealer(a,x){
+ const c=read(a,x),out=[];
  for(const x of a.ArmorySkills||[]){
   const name=clean(x.Name),cf=c.conf[name]||{},t=flat(x.Tooltip);
   if(cf.hide||cf.style&&!c.styles[cf.style]||/초각성기/.test(t.slice(0,200)))continue;
@@ -2449,7 +2450,7 @@ $('panel').addEventListener('click',e=>{
 
 
 function labHTML(){
-  if(!Object.hasOwn(DEAL.chars,current))return `<section class="calc"><section id="buildPanel">${BuildPanel.render()}</section></section>`;
+  if(!Object.hasOwn(DEAL.chars,current))return `<section class="calc"><section id="buildPanel">${BuildPanel.render()}</section>${MaxHit.html()}</section>`;
   const L=getLab(),b=L.b;
   ensureRecords(current);
   return `<section id="calc" class="calc">
@@ -2463,6 +2464,7 @@ function labHTML(){
     <section id="importForm" hidden>${brief('기존 조회 사이트에서 이 캐릭터의 원본 데이터를 복사해 붙여 넣으세요. 이 브라우저에서만 읽습니다. API 키는 입력하지 마세요.')}<textarea aria-label="캐릭터 원본 JSON" rows="4"></textarea>${btn('apply','불러오기')}<small id="jsonMsg"></small></section>
     </details>
     <section id="learned" tabindex="-1">${learnedHTML(b)}</section>
+    ${MaxHit.html()}
     </section>`;
 }
 // 아크그리드 코어: 학습 때와 달라진 코어 안내와, 계산에 넣은 코어 효과 목록
@@ -3005,7 +3007,9 @@ const Ark=(()=>{
     const btn=panel.querySelector('[data-expand]');
     if(btn)btn.textContent=panel.querySelector('.ark-item:not([open])')?'모두 펼치기':'모두 접기';
   },true);
-  return {grid,passive,synergy,hide};
+  // 최대 피해 계산용: 내 시너지와, 딜러 시너지를 가진 직업 목록
+  const syn=a=>{const me=ref.find(r=>matchBuild(r,plain(a.ArmoryProfile?.CharacterClassName),plain(a.ArkPassive?.Title)));return {job:plain(a.ArmoryProfile?.CharacterClassName),own:me?me.keys:[],ref:ref.filter(r=>!r.keys.includes('support')).map(r=>({keys:r.keys,name:r.job+(r.build?'('+r.build+')':'')}))}};
+  return {grid,passive,synergy,hide,syn};
 })();
 
 // A personal feedback rubric, computed locally. Missing fields are not zeroes.
@@ -3945,7 +3949,143 @@ const Growth = (() => {
     const at = k => VIEWS.findIndex(x => x[0] === k), dir = at(b.dataset.gw) > at(view) ? 1 : -1; view = b.dataset.gw;
     const host = b.closest('.gw').parentElement; Fx.patch(host, html()); host.querySelector(`[data-gw="${view}"]`)?.focus({ preventScroll: true }); Fx.enter(host.querySelector('.gw-body'), { x: 20 * dir, y: 0, ms: 240 });
   });
-  return { html, build };
+  return { html, build, read, base, coreV };
+})();
+
+// ===== 최대 피해: 켠 효과를 모두 받았을 때 스킬 한 번의 피해 =====
+// 엔진(Expect.dealer)이 내 세팅의 피해를, 여기서는 파티·소모품·성장 상한이 얹는 배율을 계산한다
+const MaxHit = (() => {
+  const LV = { '공격력': 6.5, '추가 피해': 9.7, '보스 피해': 13 };
+  // 이론상 서포터: 재련 25 · 아이템 레벨 1,825 · 위상 11 · 보석 12레벨 · 젬 Lv.120 · 코어 고대 20P, 연마는 모두 가호·성흔, 주입은 모두 최상급 스킬 위력 지원
+  const IDEAL = [{ who: '바드', atk: 467000, id: 27.8, two: 19.24 }, { who: '발키리', atk: 574000, id: 15.56, two: 19.24 }].map(x => ({ ...x, brand: 16.38, sup: 29.8, ga: 9, hu: 9 }));
+  const ROWS = [['pot', '아드로핀'], ['gren', '암흑수류탄'], ['초구', '초구 풀버프'], ['밍삐', '밍삐 풀버프'], ['card', '카드 속성 피해'], ['stag', '무력화 추가 피해'], ['syn', '딜러 시너지 2개'], ['eng', '각인서 최대치 효과'], ['ideal', '이론상 서폿 풀버프'], ['sil', '에스더 실리안 효과'], ['grid', '아크그리드 최대치 효과']].sort((a, b) => a[1].length - b[1].length);
+  const SUPS = ['초구', '밍삐', 'ideal'], ALL = ['pot', 'gren', 'card', 'stag', 'syn', 'eng', 'ideal', 'sil', 'grid'];
+  const pc = v => 1 + v / 100, clean = s => strip(s).replace(/\s+/g, ' ').trim();
+  const saved = store.get('loa-max', null), on = new Set(Array.isArray(saved?.on) ? saved.on.filter(k => ROWS.some(r => r[0] === k)) : ALL);
+  let mode = saved?.mode === 'avg' ? 'avg' : 'top'; const pick = new Map(), ask = new Set(), failed = new Set();
+  const save = () => store.set('loa-max', { on: [...on], mode });
+  // 각인서·비법서 끝까지: 책 4단계 + 슬롯 7단계, 한 단계에 0.75%p
+  function engrave(list, full, stag) {
+    let L = (list || []).filter(e => stag || !/부러진 뼈/.test(e.Name)).map(e => ({ ...e }));
+    if (full) for (const e of L) {
+      const left = 4 - (strip(e.Grade) === '유물' ? +e.Level || 0 : 0) + 7 - (+e.EnhanceLevel || 0), t = clean(e.Description), n = clean(e.Name);
+      const to = (re, v) => t.replace(re, (m, a, x, b) => a + Math.max(+x, v) + b);
+      e.Description = /아드레날린/.test(n) ? to(/(공격력이 )([\d.]+)(%)/, 1.73) : /예리한 둔기/.test(n) ? to(/(치명타 피해량이 )([\d.]+)(%)/, 65.15) : /돌격대장/.test(n) ? to(/()([\d.]+)(% 만큼)/, 61.15) : t.replace(/(피해(?:량)?(?:가|이) )([\d.]+)(% 증가)/, (m, a, x, b) => a + (+x + .75 * left).toFixed(2) + b);
+    }
+    // 무력화 딜타임: 부러진 뼈가 없으면 가장 약한 피해 각인 하나를 바꾼다
+    if (stag && !L.some(e => /부러진 뼈/.test(e.Name))) {
+      const v = e => /아드레날린|예리한 둔기|돌격대장/.test(e.Name) ? 1e9 : +(clean(e.Description).match(/피해(?:량)?(?:가|이) ([\d.]+)% 증가/) || [, 0])[1], w = [...L].sort((a, b) => v(a) - v(b))[0];
+      if (w && v(w) < 1e9) L = L.map(e => e === w ? { Name: '부러진 뼈', Level: 4, EnhanceLevel: full ? 7 : 0, Grade: '유물', Description: `무력화 중인 대상에게 주는 피해가 ${full ? 49 : 42}% 증가한다.`, was: clean(w.Name) } : e);
+    }
+    return L;
+  }
+  // 아크그리드 끝까지: 코어 고대 20P, 젬 효과 Lv.120. 유물 이하 코어의 효과 차이는 배율로 채운다
+  function gridTop(a) {
+    const r = Growth.read(a), have = Object.fromEntries(Object.keys(LV).map(k => [k, r.fx(k).v])), E = [...(a.ArkGrid?.Effects || [])].filter(e => !LV[clean(e.Name)]);
+    for (const k in LV) E.push({ Name: k, Level: 120, Tooltip: `${k} +${LV[k]}%` });
+    let m = 1; const w = r.cores.find(c => c.kind === 'W'); if (w) m *= Growth.base(r, { core: { grade: '고대', p: 20 } }) / Growth.base(r);
+    for (const c of r.cores) if (c.kind !== 'W' && c.grade !== '고대') m *= pc(Growth.coreV({ ...c, grade: '고대', p: 20 })) / pc(Math.max(Growth.coreV({ ...c, p: Math.max(c.p, 10) }), Growth.coreV(c)));
+    return { a: { ...a, ArkGrid: { ...a.ArkGrid, Effects: E, Slots: (a.ArkGrid?.Slots || []).map(s => strip(s.Grade) === '고대' ? { ...s, Point: 20 } : s) } }, m, atk: LV['공격력'] - have['공격력'] };
+  }
+  const memo = { a: null, m: new Map() };
+  function run(a, o) {
+    if (memo.a !== a) { memo.a = a; memo.m = new Map(); }
+    const key = [o.grid, o.eng, o.stag, o.top, o.crit].map(x => x ? 1 : 0).join(''); if (memo.m.has(key)) return memo.m.get(key);
+    let b = a, m = 1, atk = 0; if (o.grid) { const g = gridTop(a); b = g.a; m = g.m; atk = g.atk; }
+    const list = engrave(a.ArmoryEngraving?.Effects, o.eng, o.stag); b = { ...b, ArmoryEngraving: { ...a.ArmoryEngraving, Effects: list } };
+    const d = Expect.dealer(b, { top: !!o.top, stagger: !!o.stag, crit: o.crit ? 9 : 0 });
+    const v = { d, m, atk, was: list.find(e => e.was)?.was, by: new Map(d.skills.map(s => [s.name, s])) }; memo.m.set(key, v); return v;
+  }
+  const supOf = k => { const a = Vault.peek(k)?.d.armory, s = a && Expect.support(a); return s ? { who: k, ...s } : null; };
+  const boost = (b, A) => (1 + b.atk / A) * pc(b.brand) * pc(b.sup) * pc(b.ga) * pc(b.hu) * pc(b.id + b.two);
+  function pool(a) { const st = (a.ArmoryProfile?.Stats || []).find(s => s.Type === '공격력'), own = num(st?.Value), base = num((clean((st?.Tooltip || []).join(' ')).match(/기본 공격력은 ([\d.,]+)/) || [])[1]) || own; return { own: own || 1, base: base || 1 }; }
+  // 켠 항목 S, 시너지 keys일 때 스킬 하나의 배율과 피해
+  function hit(a, S, name, keys, me, top) {
+    const q = { grid: S.has('grid'), eng: S.has('eng'), stag: S.has('stag'), top, crit: keys.has('crit') && !me.has('crit') };
+    const v = run(a, q), s = v.by.get(name); if (!s) return null;
+    const P = memo.pool ||= pool(a), adr = ((v.d.ctx.parts.find(p => /아드레날린/.test(p[0])) || [, 1])[1] - 1) * 100, A0 = P.own + P.base * adr / 100;
+    const add = (S.has('pot') ? 30 : 0) + (S.has('sil') ? 6 : 0) + (keys.has('atk') && !me.has('atk') ? 6 : 0) + v.atk, A = A0 + P.base * add / 100;
+    let m = v.m * A / A0;
+    const def = (keys.has('def') && !me.has('def') ? 12 : 0) + (S.has('gren') ? 20 : 0), d0 = me.has('def') ? 12 : 0; m *= (200 - d0) / (200 - d0 - def); // 피해 감소 50% 기준
+    const pos = s.head || s.back ? top ? 2 : 1 : 0, mine = me.has('dmg') || me.has('pos') ? (v.d.ctx.taken || 0) + (s.head && v.d.ctx.extraHead || 0) : 0;
+    m *= pc(Math.max(mine, keys.has('dmg') ? 6 : 0, keys.has('pos') ? 5 + pos : 0)) / pc(mine);
+    const cri = keys.has('critical') && !me.has('critical') ? 1.08 : 1, no = Math.max(0, 1 - s.crit / 100);
+    if (S.has('card')) m *= 1.15;
+    let b = null; for (const k of SUPS) if (S.has(k)) { const L = k === 'ideal' ? IDEAL : [supOf(k)].filter(Boolean); for (const x of L) if (!b || boost(x, A) > boost(b, A)) b = x; }
+    if (b) m *= boost(b, A);
+    const one = s.hit / s.critF * m;
+    return { s, sup: b, top: one * s.critTop * cri, extra: one * (s.critTop * cri + s.cd / 100), avg: one * (no + (s.critF - no) * cri), multi: Math.max(0, s.crit - 100) };
+  }
+  // 시너지 둘: 내 스킬 전체를 사용 간격으로 가중해 가장 많이 오르는 조합
+  const duo = new Map();
+  function pair(a, S, me, syn, top) {
+    const key = [S.has('grid'), S.has('eng'), S.has('stag'), top].join(); if (duo.a !== a) { duo.clear(); duo.a = a; } if (duo.has(key)) return duo.get(key);
+    const X = new Set(['grid', 'eng', 'stag'].filter(k => S.has(k))), B = Expect.bench(a, DEAL.chars[current]), W = new Map(B.skills.map(s => [s.name, s.kind === 'awake' ? 0 : s.every ? 1 / s.every : 0]));
+    const names = run(a, { top }).d.skills.filter(s => !/\(1발\)/.test(s.name)).map(s => [s.name, W.get(s.of || s.name) || 0]).filter(x => x[1] > 0), use = ['dmg', 'pos', 'crit', 'critical', 'def', 'atk'];
+    const kinds = new Map(); for (const r of syn.ref) { const k = r.keys.filter(x => use.includes(x) && !me.has(x) && !(x === 'pos' && me.has('dmg'))); if (!k.length) continue; const id = k.join(' '); if (!kinds.has(id)) kinds.set(id, { keys: k, jobs: [] }); kinds.get(id).jobs.push(r.name); }
+    const K = [...kinds.values()], total = keys => names.reduce((n, [x, w]) => { const h = hit(a, X, x, keys, me, top); return n + (h ? w * (top ? h.top : h.avg) : 0); }, 0), base = total(new Set());
+    let best = null; for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) { const keys = new Set([...K[i].keys, ...K[j].keys]), t = total(keys); if (!best || t > best.t * (1 + 1e-9)) best = { t, keys, two: [K[i], K[j]], g: t / base - 1 }; }
+    duo.set(key, best); return best;
+  }
+  const man = v => { if (v >= 1e12) return (v / 1e12).toFixed(2) + '조'; if (v >= 1e8) { const x = v / 1e8; return (x >= 1000 ? Math.round(x).toLocaleString('ko-KR') : x >= 100 ? x.toFixed(0) : x.toFixed(1)) + '억'; } return Math.round(v / 1e4).toLocaleString('ko-KR') + '만'; };
+  const sign = g => (g < 0 ? '−' : '+') + Math.abs(g * 100).toFixed(1) + '%';
+  function fetchSup(k) {
+    if (ask.has(k) || localMode) return; ask.add(k);
+    (async () => { const v = await Vault.load(k) || await Vault.snap(k) || await Vault.pull(k); if (!v) throw 0; })().catch(() => failed.add(k)).finally(() => { if (tab === 'dl') draw(); });
+  }
+  const SAY = { dmg: '받는 피해 +6%', pos: '받는 피해 +5%(백·헤드 어택 +7%)', crit: '치명타 저항 −9%', critical: '치명타로 받는 피해 +8%', def: '방어력 −12%', atk: '공격력 +6%' };
+  function live() {
+    const a = D?.armory; if (!a?.ArmorySkills?.length || D.example) return '';
+    const syn = Ark.syn(a), me = new Set(syn.own), top = mode === 'top'; if (memo.a !== a) memo.pool = null;
+    for (const k of ['초구', '밍삐']) if (!supOf(k)) fetchSup(k);
+    const S = new Set([...on].filter(k => !['초구', '밍삐'].includes(k) || supOf(k))), P = pair(a, S, me, syn, top), none = new Set();
+    const calc = (T, n) => hit(a, T, n, T.has('syn') && P ? P.keys : none, me, top), val = h => h ? top ? h.top : h.avg : 0;
+    const list = run(a, { top }).d.skills.map(s => ({ s, now: val(calc(new Set(), s.name)), h: calc(S, s.name) })).filter(x => x.h && x.now > 0).map(x => ({ ...x, max: val(x.h) })).sort((x, y) => y.max - x.max); if (!list.length) return '';
+    const cur = list.find(x => x.s.name === pick.get(current)) || list[0], n = cur.s.name, h = cur.h;
+    const rows = ROWS.map(([k, label]) => {
+      const sup = SUPS.includes(k), wait = (k === '초구' || k === '밍삐') && !supOf(k), T = new Set(S), U = new Set(S); if (sup) SUPS.forEach(x => { T.delete(x); U.delete(x); }); T.add(k); U.delete(k);
+      const g = wait ? null : val(calc(T, n)) / val(calc(U, n)) - 1;
+      return `<label class="mx-row"><input type="checkbox" data-mx="${k}"${on.has(k) && !wait ? ' checked' : ''}${wait ? ' disabled' : ''}><span>${label}</span><b>${wait ? failed.has(k) ? '불러오지 못함' : '불러오는 중' : g > .0005 ? sign(g) : g < -.0005 ? sign(g) : '변화 없음'}</b></label>`;
+    }).join('');
+    const syns = P ? `<div class="mx-syn"><p>${esc(syn.job || '이 직업')}에게 가장 좋은 딜러 시너지 2개</p>${P.two.map(t => `<div><b>${t.keys.filter(k => !(k === 'pos' && P.keys.has('dmg'))).map(k => SAY[k]).join(' · ')}</b><span>${esc(t.jobs.join(', '))}</span></div>`).join('')}</div>` : '';
+    const max = list[0].max, img = s => url(s.icon) ? `<img loading="lazy" alt="" src="${url(s.icon)}">` : '';
+    const R = run(a, { grid: S.has('grid'), eng: S.has('eng'), stag: true, top }), I = IDEAL.reduce((x, y) => boost(y, 1.4e6) > boost(x, 1.4e6) ? y : x), known = run(a, { top }).d.ctx.known;
+    const what = [
+      ['아드로핀', '10초 동안 공격력 +30%. 아드레날린 같은 다른 공격력 증가와 합쳐서 계산해요.'],
+      ['암흑수류탄', '방어력 −20%. 방어력 감소 시너지와 합쳐서 계산해요.'],
+      ['카드 속성 피해', '세상을 구하는 빛 30각성의 성속성 피해 +15%. 12월 23일 조정 후 공식 수치예요.'],
+      ['무력화 추가 피해', `무력화 자체로 늘어나는 피해는 공개된 수치가 없어요. 그래서 ${R.was ? esc(R.was) + ' 각인을 부러진 뼈로 바꾼' : '부러진 뼈 각인이 켜진'} 딜타임으로 계산하고, 무력화 조건이 붙은 트라이포드도 함께 켜요.`],
+      ['딜러 시너지 2개', P ? `위에 적은 두 시너지예요. 내 스킬 전체로는 ${sign(P.g)} 올라요. 내 시너지와 겹치는 효과는 넣지 않아요.` : ''],
+      ['각인서 최대치 효과', '지금 각인 다섯 개를 모두 유물 각인서 4단계, 비법서 7단계로 올려요.'],
+      ['이론상 서폿 풀버프', `재련 25, 장비 1,825, 위상 11, 12레벨 보석, 젬 Lv.120, 코어 고대 20P에 연마와 마력 주입까지 전부 최고 옵션인 ${I.who} 기준이에요. 실제로는 나오기 어려운 상한이에요.`],
+      ['초구·밍삐 풀버프', '두 사람의 지금 세팅에서 낙인, 공격력 버프, 피해 증가 두 가지가 모두 켜진 순간이에요. 서폿은 한 명만 켤 수 있어요.'],
+      ['에스더 실리안 효과', '레이드에서 부르는 실리안은 피해만 주고 버프가 없어요. 에스더 무기의 실리안 결속이 파티에 주는 공격력을 약 6%로 넣었어요.'],
+      ['아크그리드 최대치 효과', '코어는 모두 고대 20P, 공격력·추가 피해·보스 피해는 모두 Lv.120으로 올려요.']];
+    return { main: `<div class="mx-grid"><div class="mx-left"><div class="mx-show"><div class="mx-mode" role="group" aria-label="피해 기준"><button type="button" data-mxmode="top" aria-pressed="${top}">치명타 한 방</button><button type="button" data-mxmode="avg" aria-pressed="${!top}">평균 피해</button></div>
+      <div class="mx-name">${img(cur.s)}<span>${esc(n)}</span></div><div class="mx-num" aria-live="polite">${man(cur.max)}</div>
+      <dl><div><dt>버프 없이 지금 세팅</dt><dd>${man(cur.now)}</dd></div><div><dt>늘어난 배율</dt><dd>${(cur.max / cur.now).toFixed(2)}배</dd></div>${top && h.multi > 0 ? `<div><dt>다중 치명까지(${h.multi.toFixed(0)}% 확률)</dt><dd>${man(h.extra)}</dd></div>` : ''}</dl></div>${syns}</div>
+      <div class="mx-list"><div class="mx-all"><span>켤 효과</span><button type="button" data-mxall="1">모두 켜기</button><button type="button" data-mxall="0">모두 끄기</button></div>${rows}</div></div>
+      <div class="mx-skills">${list.map(x => `<button type="button" data-mxskill="${esc(x.s.name)}" aria-pressed="${x === cur}">${img(x.s)}<span>${esc(x.s.name)}</span><i><u style="width:${(100 * x.max / max).toFixed(1)}%"></u></i><b>${man(x.max)}</b></button>`).join('')}</div>`,
+      why: `<dl class="mx-why">${what.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join('')}</dl><p class="mute small">스킬을 한 번 써서 모든 타격이 맞았을 때의 합이에요. ${top ? '치명타 한 방은 모든 타격이 치명타이고 백·헤드 어택에 성공했을 때예요.' : '평균 피해는 치명타와 백·헤드 어택 확률을 평균 낸 값이에요.'} 아드로핀, 암흑수류탄, 실리안, 부러진 뼈는 12월 23일 패치 전 자료라 지금과 다를 수 있어요.${known ? '' : ' 이 직업은 역산 자료가 없어 실제보다 낮게 나올 수 있어요.'}</p>` };
+  }
+  const wrap = x => `<section class="mx" id="maxHit"><h2>내 스킬 데미지 몇까지 나올까?</h2>${x}</section>`;
+  function html() {
+    if (D?.example || !D?.armory) return '';
+    if (Expect.support(D.armory) || isSup(current)) return wrap('<p class="mute">딜러 캐릭터에서 볼 수 있어요. 서폿은 위의 버프력을 확인해 주세요.</p>');
+    try { const v = live(); return v ? wrap(`<div class="mx-live">${v.main}</div><details class="box"><summary>어떤 값을 넣었나요?</summary><div class="mx-what">${v.why}</div></details>`) : ''; } catch (e) { console.warn(e); return ''; }
+  }
+  function draw() { const el = $('maxHit'); if (!el?.querySelector('.mx-live')) return; const v = live(); if (!v) return; Fx.patch(el.querySelector('.mx-live'), v.main); Fx.patch(el.querySelector('.mx-what'), v.why); }
+  $('panel').addEventListener('change', e => {
+    const k = e.target.dataset?.mx; if (!k) return;
+    if (e.target.checked) { if (SUPS.includes(k)) SUPS.forEach(x => on.delete(x)); on.add(k); } else on.delete(k);
+    save(); draw(); for (const i of $('maxHit').querySelectorAll('[data-mx]')) i.checked = on.has(i.dataset.mx) && !i.disabled;
+  });
+  $('panel').addEventListener('click', e => {
+    const b = e.target.closest('[data-mxmode],[data-mxall],[data-mxskill]'); if (!b) return; const d = b.dataset;
+    if (d.mxmode) mode = d.mxmode; else if (d.mxskill) pick.set(current, d.mxskill); else { on.clear(); if (d.mxall === '1') ALL.forEach(k => on.add(k)); }
+    save(); draw(); for (const i of $('maxHit').querySelectorAll('[data-mx]')) i.checked = on.has(i.dataset.mx) && !i.disabled;
+  });
+  return { html };
 })();
 
 const PANELS = {
@@ -4900,6 +5040,22 @@ html{overflow-x:clip}#panel{overflow-anchor:none}.hero{transition:none!important
 .gw-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 32px}.gw-top h2{margin:0;font-size:clamp(30px,4.4vw,52px);letter-spacing:-.05em;font-weight:500;line-height:1.05}.gw-top p{margin:8px 0 0;color:var(--slate)}
 .gw-cp{background:var(--dark);color:var(--on);border-radius:var(--r);padding:14px 20px}.gw-cp span{display:block;font-size:13px;opacity:.75}.gw-cp b{font:500 26px/1.2 var(--num);letter-spacing:-.03em;color:var(--mark);font-variant-numeric:tabular-nums}
 .gw-body{margin-top:30px}.gw-h{margin:30px 0 12px}.gw-h:first-child{margin-top:0}.gw-h h3{margin:0;font-size:21px;font-weight:600;letter-spacing:-.03em}.gw-h p{margin:5px 0 0;font-size:14px;color:var(--slate);word-break:keep-all}
+.mx{margin:44px 0 8px}.mx>h2{font-size:clamp(24px,2.6vw,34px);font-weight:540;letter-spacing:-.045em;margin:0 0 18px;word-break:keep-all}
+.mx-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.mx-show{display:flex;flex-direction:column;min-width:0;padding:22px;border-radius:var(--r);background-color:var(--dark);background-image:linear-gradient(0deg,var(--dark) 60%,#23232200),radial-gradient(#565652 1px,transparent 1.4px);background-size:auto,22px 22px;background-position:0 0,11px 11px;color:var(--on)}
+.mx-mode{display:flex;gap:4px;align-self:flex-start;padding:3px;border-radius:10px;background:#3a3a38}.mx-mode button{border:0;background:none;color:#c9c8c2;font:600 13px var(--font);padding:9px 13px;border-radius:8px;cursor:pointer}.mx-mode button[aria-pressed=true]{background:var(--on);color:var(--dark)}
+.mx-name{display:flex;align-items:center;gap:11px;margin-top:26px;color:var(--mark);font-size:18px;font-weight:650;line-height:1.3;word-break:keep-all}.mx-name img{width:42px;height:42px;border-radius:9px;flex:none}
+.mx-num{font:500 clamp(46px,6.4vw,84px)/1.05 var(--num);letter-spacing:-.06em;margin:14px 0 auto;font-variant-numeric:tabular-nums}
+.mx-show dl{margin:26px 0 0}.mx-show dl div{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid #4a4a47;font-size:14px}.mx-show dt{color:#b4b3ae}.mx-show dd{margin:0;font:600 14px var(--num);white-space:nowrap}
+.mx-list{padding:12px 20px 14px;border-radius:var(--r);background:var(--glass);min-width:0}
+.mx-all{display:flex;align-items:center;gap:4px;padding:4px 0 8px;color:var(--slate);font-size:13px}.mx-all span{margin-right:auto}.mx-all button{border:0;background:none;color:var(--ink);font:600 13px var(--font);padding:8px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--hair)}
+.calc .mx-row{display:flex;flex-direction:row;align-items:center;gap:12px;margin:0;color:var(--ink);min-height:44px;border-top:1px solid var(--hair);cursor:pointer;font-size:15px}.calc .mx-row input{width:20px;height:20px;margin:0;padding:0;flex:none;accent-color:var(--ver)}.mx-row span{flex:1;min-width:0}.mx-row b{font:600 14px var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}.mx-row:has(input:not(:checked)) :is(span,b){color:var(--slate)}
+.mx-left{display:flex;flex-direction:column;gap:14px;min-width:0}.mx-show{flex:1}
+.mx-syn{padding:16px 20px;border-radius:var(--r);background:var(--glass);word-break:keep-all}.mx-syn p{margin:0 0 6px;font-size:13px;color:var(--slate)}.mx-syn div{padding:8px 0;border-top:1px solid var(--hair)}.mx-syn div:last-child{padding-bottom:0}.mx-syn b{display:block;font-size:14px;font-weight:650}.mx-syn span{display:block;margin-top:2px;font-size:13px;line-height:1.5;color:var(--slate)}
+.mx-skills{margin-top:14px;padding:8px 12px;border-radius:var(--r);background:var(--glass)}.mx-skills button{display:grid;grid-template-columns:30px minmax(0,11em) minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 8px;border:0;border-radius:10px;background:none;color:var(--ink);font:500 14px var(--font);text-align:left;cursor:pointer}.mx-skills button[aria-pressed=true]{background:var(--plate)}.mx-skills img{width:30px;height:30px;border-radius:7px}.mx-skills span{grid-column:2;overflow-wrap:anywhere;line-height:1.3}.mx-skills i{height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 9%,transparent);overflow:hidden}.mx-skills u{display:block;height:100%;border-radius:3px;background:var(--ver);transition:width .32s cubic-bezier(.22,.8,.24,1)}.mx-skills b{font:600 14px var(--num);font-variant-numeric:tabular-nums;min-width:4.6em;text-align:right}
+.mx-what>p{margin:16px 0 0}.mx-why{margin:0;font-size:14px;line-height:1.65;word-break:keep-all}.mx-why dt{font-weight:650;margin-top:12px}.mx-why dt:first-child{margin-top:0}.mx-why dd{margin:2px 0 0;color:var(--slate)}.mx-why b{font-weight:600;color:var(--ink)}
+@media(max-width:760px){.mx-grid{grid-template-columns:1fr}.mx-show{padding:18px}.mx-num{margin:12px 0 0}.mx-name{margin-top:20px}.mx-list{padding:10px 16px 12px}.mx-skills button{grid-template-columns:30px minmax(0,1fr) auto;row-gap:5px}.mx-skills i{grid-column:2/-1;grid-row:2}.mx-skills img{grid-row:1/3}.mx-skills b{grid-column:3;grid-row:1}}
+@media(prefers-reduced-motion:reduce){.mx-skills u{transition:none}}
 .gw-list{background:var(--glass);border-radius:var(--r);padding:4px 20px}.gw-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:13px 0;border-bottom:1px solid var(--hair)}.gw-row:last-child{border:0}.gw-row .meter{grid-column:1/-1;margin:4px 0 0;display:block;height:4px;border-radius:4px;overflow:hidden;background:var(--plate)}.gw-row .meter i{display:block;height:100%;background:var(--ver)}
 .gw-n{font-size:16px;word-break:keep-all}.gw-n em{font-style:normal;font-size:12px;background:var(--plate);border-radius:5px;padding:2px 7px;margin-right:8px;color:var(--slate);vertical-align:1px}.gw-n small,.gw-v small{display:block;font-size:13px;color:var(--slate);margin-top:2px}
 .gw-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.gw-v b{font-size:18px;font-weight:600}

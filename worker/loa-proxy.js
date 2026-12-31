@@ -5,6 +5,7 @@
 // - 전투 분석·숙제 저장은 바로가기 7명, 업적 점수는 7명과 그 원정대만 됩니다.
 // - 업적 점수: 공식 전투정보실 페이지에서 캐릭터당 하루 1번 읽어 KV에 저장합니다.
 // - 바로가기 7명은 마지막 조회 결과를 KV에 두었다가 /snap/이름 으로 바로 내줍니다(게임 서버를 기다리지 않음).
+// - 전투력 기록: 바로가기 7명이 조회될 때 그날(한국 시간) 가장 높은 전투력을 KV에 남기고 /cp 로 내줍니다.
 // - 전투분석기: 이미지를 Workers AI(env.AI)로 읽고, 기록은 KV(env.REC)에 저장합니다.
 //   기록 저장·삭제는 캐릭터별 4자리 비밀번호로 보호합니다. 이미지는 저장하지 않습니다.
 
@@ -76,6 +77,52 @@ async function snap(req, env, url) {
   return new Response(`{"t":${(a.metadata && a.metadata.t) || 0},"armory":${a.value},"siblings":${s || '[]'},"ach":${h || 'null'}}`, {
     headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }
   });
+}
+
+// ===== 전투력 기록: 캐릭터마다 [날짜, 전투력, 아이템 레벨]을 하루 한 줄씩 =====
+// 기록 기능을 만들기 전에 확인해 둔 값
+const CP_SEED = {
+  '왈왈': [['2026-12-25', 16394.32, 1818.75], ['2026-12-30', 17621.32, 1820.31], ['2026-12-31', 18191.35, 0]],
+  '현범': [['2026-12-30', 15349.31, 1818.43], ['2026-12-31', 15919.23, 0]],
+  '위잉철컥끼얏호우': [['2026-12-30', 20251.62, 1820], ['2026-12-31', 21072.48, 1821.25]],
+  '초구': [['2026-12-30', 13990.97, 1814.68], ['2026-12-31', 15054.67, 1817.5]],
+  '1격은워로드님': [['2026-12-30', 11384.41, 1807.18], ['2026-12-31', 11384.41, 1807.18]],
+  '쿄뵤': [['2026-12-30', 12044.87, 1805.62], ['2026-12-31', 12448.07, 1809.68]],
+  '밍삐': [['2026-12-30', 11831.41, 1816.56]]
+};
+const CP_DAYS = 1100; // 캐릭터당 보관 일수
+const kstDay = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+const cpSeen = new Map(); // 이름 → 오늘 저장한 값(같은 값을 다시 쓰지 않음)
+let cpSwept = 0;
+const cpRead = async (env, name) => (await env.REC.get(`cp:${name}`, 'json')) || [];
+async function cpNote(env, name, body) {
+  if (!env.REC) return;
+  const g = k => { const m = body.match(new RegExp(`"${k}"\\s*:\\s*"([\\d,.]+)"`)); return m ? parseFloat(m[1].replace(/,/g, '')) : 0; };
+  const v = g('CombatPower'), lv = g('ItemAvgLevel'), d = kstDay(), seen = cpSeen.get(name);
+  if (!(v > 0) || (seen && seen.d === d && seen.v >= v)) return;
+  try {
+    const list = await cpRead(env, name), last = list[list.length - 1];
+    if (last && last[0] === d) {
+      if (last[1] >= v) { cpSeen.set(name, { d, v: last[1] }); return; }
+      last[1] = v; last[2] = lv;
+    } else list.push([d, v, lv]);
+    while (list.length > CP_DAYS) list.shift();
+    await env.REC.put(`cp:${name}`, JSON.stringify(list));
+    cpSeen.set(name, { d, v });
+  } catch (e) { /* 기록을 못 남겨도 조회에는 지장이 없습니다 */ }
+}
+const cpFetch = async (env, name) => { const v = await cached(`${API}/armories/characters/${encodeURIComponent(name)}/profiles`, env, 600); if (v.status === 200) await cpNote(env, name, v.body); };
+async function cpLog(req, env, ctx) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405);
+  if (!env.REC) return json({ error: 'not_ready' }, 500);
+  const d = kstDay(), lists = await Promise.all(CREW.map(n => cpRead(env, n)));
+  // 오늘 기록이 없는 캐릭터는 바로 읽고, 나머지는 한 시간에 한 번 뒤에서 읽는다
+  const none = CREW.filter((n, i) => !(lists[i].length && lists[i][lists[i].length - 1][0] === d));
+  if (none.length && keyOf(env)) { await Promise.all(none.map(n => cpFetch(env, n).catch(() => {}))); await Promise.all(none.map(async n => { lists[CREW.indexOf(n)] = await cpRead(env, n); })); }
+  else if (Date.now() - cpSwept > 3600000 && keyOf(env)) { cpSwept = Date.now(); ctx.waitUntil(Promise.all(CREW.map(n => cpFetch(env, n).catch(() => {})))); }
+  const log = {};
+  CREW.forEach((n, i) => { const m = new Map((CP_SEED[n] || []).map(x => [x[0], x])); for (const x of lists[i]) if (!m.has(x[0]) || m.get(x[0])[1] <= x[1]) m.set(x[0], x); log[n] = [...m.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1)); });
+  return json({ log });
 }
 
 // 7명 외 이름을 새로 불러올 때만 셉니다(기억해 둔 응답은 세지 않음). 서버 인스턴스마다 따로 세는 대략적인 제한입니다.
@@ -313,6 +360,7 @@ export default {
     if (url.pathname === '/hw' || url.pathname.startsWith('/hw/')) return homework(req, env, url);
     if (url.pathname.startsWith('/achv/')) return achv(req, env, url);
     if (url.pathname.startsWith('/snap/')) return snap(req, env, url);
+    if (url.pathname === '/cp') return cpLog(req, env, ctx);
 
     if (req.method !== 'GET') return json({ error: 'method' }, 405);
     if (!keyOf(env)) return json({ error: 'no_key' }, 500);
@@ -329,6 +377,7 @@ export default {
 
     const v = await cached(u, env, ttl);
     if (v.status === 200 && m[3] !== '/profiles' && CREW.includes(name)) ctx.waitUntil(keep(env, m[1] === 'characters' ? 's' : 'a', name, v));
+    if (v.status === 200 && m[1] === 'armories/characters' && CREW.includes(name)) ctx.waitUntil(cpNote(env, name, v.body));
     return new Response(v.body, {
       status: v.status,
       headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' }

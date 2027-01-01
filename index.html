@@ -3469,8 +3469,8 @@ function fightPanel() {
   if(FA.draft)return msg+(FA.preview?'<div id="coachResult" tabindex="-1"><div class="sec">전투 평가 · 저장 전</div>'+faResultHTML(FA.preview,FA.records||[])+'<button class="ghost" type="button" id="fCorrect">입력값 확인·수정</button></div>':'')+faFormHTML(FA.draft);
   const up = localMode?'<div class="fup"><p>이 파일에서는 전투 기록을 직접 입력해 미리 볼 수 있어요. 캡처 판독과 서버 저장은 배포 후 이용하세요.</p><button type="button" id="fManual" class="primary">직접 입력</button></div>':`<div class="fup">
     <div><b>전투분석기 캡처 올리기</b><p class="mute small">같은 전투의 종합 정보와 ${isSup(current)?'지원 정보·버프 가동률':'공격 정보·스킬 사용 횟수'} 화면을 최대 4장 올리세요. 판독 후 바로 평가해요. 저장은 선택이며 저장한 기록은 사이트에서 조회할 수 있어요.</p></div>
-    <label class="drop" id="fDrop"><input type="file" id="fFile" accept="image/png,image/jpeg,image/webp" multiple hidden><span>${FA.images.length ? `${FA.images.length}장 선택됨 · 다시 고르기` : '눌러서 이미지 고르기'}</span></label>
-    ${FA.images.length ? `<div class="thumbs">${FA.images.map(u => `<img src="${u}" alt="">`).join('')}</div>` : ''}
+    <label class="drop" id="fDrop"><input type="file" id="fFile" accept="image/png,image/jpeg,image/webp" multiple hidden><span>${FA.images.length >= 4 ? '4장을 모두 넣었어요' : (FA.images.length ? '이미지 더 넣기' : '눌러서 이미지 고르기') + (matchMedia('(hover:hover) and (pointer:fine)').matches ? '<small>캡처한 뒤 이 화면에서 <kbd>Ctrl</kbd> + <kbd>V</kbd>를 눌러도 들어가요</small>' : '')}</span></label>
+    ${FA.images.length ? `<div class="thumbs">${FA.images.map((u, i) => `<div class="thumb"><img src="${u}" alt="캡처 ${i + 1}"><button type="button" data-thumb="${i}" aria-label="캡처 ${i + 1} 빼기"${FA.busy ? ' disabled' : ''}>×</button></div>`).join('')}</div>` : ''}
     <div class="drow"><button class="ghost" type="button" id="fManual">직접 입력</button><span class="sp"></span><button class="primary" type="button" id="fRun"${FA.images.length && !FA.busy ? '' : ' disabled'}>${FA.busy ? '읽는 중…' : '캡처로 평가하기'}</button></div>
   </div>`;
   const list = FA.records;
@@ -3573,8 +3573,33 @@ async function faRun() {
   FA.busy=false;
   if(tab==='fa'){renderPanel();if(FA.preview)Fx.enter($('coachResult'),{y:16,ms:360});if(FA.preview)$('coachResult')?.scrollIntoView({block:'start'})}
 }
+// 캡처 넣기: 고르기·붙여넣기·끌어다 놓기가 모두 여기로 온다. 넣을 때마다 뒤에 쌓고 4장까지 받는다
+function faAdd(files) {
+  const imgs = files.filter(f => /^image\/(png|jpeg|webp)$/.test(f.type)), who = FA.who;
+  if (FA.busy || !files.length) return;
+  FA.adding = (FA.adding || Promise.resolve()).then(async () => {
+    if (FA.who !== who || FA.draft || FA.busy) return;
+    const got = (await Promise.all(imgs.map(f => faShrink(f).catch(() => null)))), ok = got.filter(Boolean);
+    if (FA.who !== who || FA.draft || FA.busy) return;
+    const fresh = ok.filter((u, i) => !FA.images.includes(u) && ok.indexOf(u) === i), put = fresh.slice(0, 4 - FA.images.length);
+    FA.images = [...FA.images, ...put]; FA.job = null;
+    FA.msgErr = !put.length;
+    FA.msg = put.length < fresh.length ? '이미지는 4장까지만 올라가요.' : ok.length < files.length ? '이미지를 열지 못했어요. PNG나 JPG 캡처를 넣어 주세요.' : !put.length ? '이미 넣은 캡처예요.' : `캡처 ${put.length}장을 넣었어요. 지금 ${FA.images.length}장이에요.`;
+    if (put.length < fresh.length || ok.length < files.length) FA.msgErr = true;
+    if (tab === 'fa') renderPanel();
+  });
+}
 function faBind() {
   const root = $('panel');
+  const ready = () => tab === 'fa' && !$('res').hidden && $('fDrop');
+  document.addEventListener('paste', e => {
+    const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/'));
+    if (!f.length || !ready()) return;
+    e.preventDefault(); faAdd(f);
+  });
+  root.addEventListener('dragover', e => { const d = e.target.closest('#fDrop'); if (d) { e.preventDefault(); d.classList.add('over'); } });
+  root.addEventListener('dragleave', e => { const d = e.target.closest('#fDrop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('over'); });
+  root.addEventListener('drop', e => { const d = e.target.closest('#fDrop'); if (d) { e.preventDefault(); d.classList.remove('over'); faAdd([...e.dataTransfer.files]); } });
   root.addEventListener('input',e=>{
     if(tab==='fa'&&e.target.closest('.fform')){
       FA.preview=null;
@@ -3582,18 +3607,15 @@ function faBind() {
       FA.draft=faReadForm(true);
     }
   });
-  root.addEventListener('change', async e => {
+  root.addEventListener('change', e => {
     if (e.target.id !== 'fFile') return;
-    const files = [...e.target.files].slice(0, 4);
-    const job=FA.job=Symbol();FA.busy=false;
-    FA.msg = files.length < e.target.files.length ? '이미지는 4장까지만 올라가요.' : ''; FA.msgErr = false;
-    try { const images=await Promise.all(files.map(faShrink)); if(FA.job!==job)return; FA.images=images; } catch { if(FA.job!==job)return;FA.images=[]; FA.msg = '이미지를 열지 못했어요.'; FA.msgErr = true; }
-    if(tab==='fa')renderPanel();
+    const files = [...e.target.files]; e.target.value = ''; faAdd(files);
   });
   root.addEventListener('click', e => {
     if (tab !== 'fa') return;
     const t = e.target.closest('button, [data-rec]'); if (!t) return;
     if(t.id==='fCorrect')return root.querySelector('.fform')?.scrollIntoView({block:'start'});
+    if (t.dataset.thumb) { if (FA.busy) return; FA.images = FA.images.filter((_, i) => i !== +t.dataset.thumb); FA.msg = ''; return renderPanel(); }
     if (t.id === 'fRun') return faRun();
     if (t.id === 'fManual') { FA.job=null; FA.busy=false; FA.preview=null; FA.draft = { content: '', duration_s: null, total_damage: null, dps: null, metrics: isSup(current)?['낙인 가동률','공증 가동률','피해 증가 가동률 I','피해 증가 가동률 II'].map(label=>({label,value:null})):[], skills: [] }; FA.msg = ''; return renderPanel(); }
     if (t.id === 'fCancel') { FA.draft = null; FA.preview = null; FA.msg = ''; return renderPanel(); }
@@ -5318,6 +5340,7 @@ body:not(.compact):not(.local) .hmeta{margin:0 0 14px}
 .calc .ghost{background:var(--plate);border-color:transparent}
 .calc .ghost:hover,.calc .ghost:focus-visible{background:var(--dark);border-color:var(--dark);color:var(--on)}
 .cyc li.st,.coach-help{background:#e4e3df}
+.status:has(+.fup){margin-bottom:14px}.drop>span{display:block}.drop small{display:block;margin-top:8px;font-size:12.5px;color:var(--slate)}.drop kbd{font:inherit;font-weight:600;color:var(--ink);background:var(--glass);border:1px solid var(--hair);border-radius:5px;padding:1px 6px}.drop.over{background:var(--glass);border-style:solid;border-color:var(--ver)}.thumbs .thumb{position:relative;max-width:46%}.thumbs .thumb img{display:block;max-width:100%}.thumbs .thumb button{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--dark);color:#fff;font-size:17px;line-height:1;cursor:pointer}.thumbs .thumb button:disabled{opacity:.4}
 .drop{border-color:#8f8e89;background:var(--frost)}
 .coach-top,.bp-row.total{background:var(--plate)}
 .coach-grade{background:var(--ver);color:#1c1c1b}
